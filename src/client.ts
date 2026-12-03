@@ -2,6 +2,7 @@ import { Transport, withMeta, type ClientOptions, type RequestOptions } from "./
 import { Batch } from "./resources/batch.js";
 import { Brand } from "./resources/brand.js";
 import { Browser } from "./resources/browser.js";
+import { Jobs } from "./resources/jobs.js";
 import { Monitors } from "./resources/monitors.js";
 import { Partner } from "./resources/partner.js";
 import { Requests } from "./resources/requests.js";
@@ -94,6 +95,8 @@ export class Spicrawl {
   readonly partner: Partner;
   /** A site's brand assets: logos, colors, fonts, links, from one rendered page load. */
   readonly brand: Brand;
+  /** Search the index of job postings. */
+  readonly jobs: Jobs;
   /** Webhook endpoints that receive signed `batch.*` and `monitor.*` events. */
   readonly webhooks: Webhooks;
   /** Page and site monitors: watch a URL for changes and get notified. */
@@ -108,6 +111,7 @@ export class Spicrawl {
     this.browser = new Browser(this._transport);
     this.partner = new Partner(this._transport);
     this.brand = new Brand(this._transport);
+    this.jobs = new Jobs(this._transport);
     this.webhooks = new Webhooks(this._transport);
     this.monitors = new Monitors(this._transport);
   }

@@ -44,6 +44,7 @@ export type { Partner, PartnerUsers, PartnerTiers, GiveCreditsParams } from "./r
 export type { Brand, BrandOptions } from "./resources/brand.js";
 export type { Webhooks, VerifyWebhookOptions } from "./resources/webhooks.js";
 export { verifyWebhookSignature } from "./resources/webhooks.js";
+export type { Jobs } from "./resources/jobs.js";
 export type { Monitors } from "./resources/monitors.js";
 export { ERROR_CODES } from "./types.js";
 export type * from "./types.js";
