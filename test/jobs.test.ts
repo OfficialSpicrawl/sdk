@@ -11,6 +11,7 @@ import {
   PagePromise,
   RateLimitError,
   Spicrawl,
+  SpicrawlError,
   type JobPosting,
   type JobSearchParams,
   type JobSearchResponse,
@@ -190,7 +191,7 @@ describe("jobs.search: errors", () => {
   for (const [status, code, Cls] of cases) {
     it(`${status} ${code} -> ${Cls.name}, not retried`, async () => {
       const { client, calls } = mock(() => problem(status, code, { retryable: false }));
-      const err = await client.jobs.search({}).catch((e) => e);
+      const err = await client.jobs.search({}).catch((e) => e as SpicrawlError);
       expect(err).toBeInstanceOf(Cls);
       expect(err.status).toBe(status);
       expect(err.code).toBe(code);
@@ -202,12 +203,12 @@ describe("jobs.search: errors", () => {
 
   it("429 DAILY_LIMIT_EXCEEDED -> RateLimitError, not retried or slept", async () => {
     const { client, calls, sleeps } = mock(daily);
-    const err = await client.jobs.search(params).catch((e) => e);
+    const err = await client.jobs.search(params).catch((e) => e as RateLimitError);
     expect(err).toBeInstanceOf(RateLimitError);
     expect(err.code).toBe("ERR::LIMIT::DAILY_LIMIT_EXCEEDED");
     expect(err.retryable).toBe(false);
     expect(err.retryAfterSeconds).toBe(3600);
-    expect(err.headers.get("x-jobs-daily-remaining")).toBe("0");
+    expect(err.headers?.get("x-jobs-daily-remaining")).toBe("0");
     expect(calls).toHaveLength(1);
     expect(sleeps).toEqual([]);
   });
