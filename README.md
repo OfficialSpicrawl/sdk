@@ -276,6 +276,25 @@ console.log(brand.identity?.name, brand.colors?.[0]?.hex, brand._meta.creditsCha
 - Only the sections in `include` come back (all of them by default). Each section is capped, and a section that fails on the page is empty and named in `warnings`.
 - Billed like a JavaScript-rendered scrape. `screenshot: true` renders in a full browser and bills that tier. Each call bills again, so the SDK does not retry it after a failure that may have done the work.
 
+## Job search
+
+`jobs.search()` searches Spicrawl's index of open job postings (Greenhouse, Lever, Ashby, Y Combinator and more), newest first. It reads an index kept up to date; it does not fetch job boards.
+
+```ts
+const results = spicrawl.jobs.search({
+  title: "UI/UX designer",
+  workplace: ["remote"],
+  limit: 50,
+});
+for await (const job of results) {
+  console.log(job.title, job.company, job.apply_url);
+}
+```
+
+- Await it for one page (`page.data`, `page.body.next_cursor`, `page.body.credits_used`), or `for await` it as above to walk every posting across pages. Stop the loop to stop paging.
+- 2 credits per page, plus 5 per posting that gets contacts when `find_contacts` is true (then `limit` is at most 10). Without `title`, pass at least one filter or the API answers 400.
+- `apply_url` is the link to give people. `posted_within` takes `"1h"` to `"72h"` or `"1d"` to `"30d"`.
+
 ## Webhooks
 
 Webhook endpoints receive signed `batch.completed`, `batch.failed`, `monitor.changed` and `monitor.failed` events. The payload is a notification: fetch anything else you need with the API.
@@ -330,7 +349,7 @@ const { data: changes } = await spicrawl.monitors.changes(monitor.id, { limit: 1
 
 ## Pagination
 
-`batch.list()`, `sessions.list()`, `requests.list()`, `partner.users.list()` and `monitors.pages()` return a `PagePromise`. `await` it for one page, or `for await` it to walk every item on every page:
+`batch.list()`, `sessions.list()`, `requests.list()`, `partner.users.list()`, `monitors.pages()` and `jobs.search()` return a `PagePromise`. `await` it for one page, or `for await` it to walk every item on every page:
 
 ```ts
 let page = await spicrawl.requests.list({ limit: 50 });

@@ -3,6 +3,11 @@
 All notable changes to `@spicrawl/sdk` are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.3.0 — 2026-12-03
+
+- **Added:** job search, `client.jobs.search(params)` (`POST /v1/jobs/search`). Await it for one page of postings (`page.data`, with `page.body.credits_used` and `next_cursor`), or `for await` it to walk every posting across pages. It costs 2 credits per page, plus 5 per posting that gets contacts with `find_contacts`. The `JobSearchParams`, `JobSearchResponse` and `JobPosting` types are exported.
+- Bundled `openapi.yaml` and generated types now include the `companies`, `posting_id` and `first_seen_within` filters and the `company_matches` and `matches_without_date_filters` response fields.
+
 ## 0.2.3 — 2026-11-28
 
 Fixed the request-body example.

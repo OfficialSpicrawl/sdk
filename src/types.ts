@@ -115,6 +115,13 @@ export type WebhookDeliveryList = Schemas["WebhookDeliveryList"];
 export type WebhookTestResponse = Schemas["WebhookTestResponse"];
 export type WebhookDeliveriesParams = Query<"webhooksDeliveriesList">;
 
+// ---- Jobs -----------------------------------------------------------------
+export type JobSearchParams = Schemas["JobSearchRequest"];
+export type JobSearchResponse = Schemas["JobSearchResponse"];
+export type JobPosting = Schemas["JobPosting"];
+export type JobPerson = Schemas["JobPerson"];
+export type JobSalary = Schemas["JobSalary"];
+
 // ---- Monitors -------------------------------------------------------------
 export type Monitor = Schemas["Monitor"];
 export type MonitorCreate = Schemas["MonitorCreate"];
@@ -185,6 +192,7 @@ export const ERROR_CODES = [
   "ERR::LIMIT::MAX_COST_EXCEEDED",
   "ERR::LIMIT::SESSIONS_EXCEEDED",
   "ERR::LIMIT::PARTNER_WORKSPACE_LIMIT",
+  "ERR::LIMIT::DAILY_LIMIT_EXCEEDED",
   "ERR::LIMIT::BODY_RATE_LIMITED",
   "ERR::UPSTREAM::TIMEOUT",
   "ERR::UPSTREAM::DNS_FAILED",

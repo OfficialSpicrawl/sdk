@@ -1580,7 +1580,7 @@ export interface paths {
          *     about every 6 hours. The request reads the index; it does not fetch the boards.
          *     Evergreen catch-all listings ("Join our Talent Community", "General application") are not indexed.
          *
-         *     Results are ordered newest first, one page per call; pass `next_cursor` back as `cursor` for the next.
+         *     With `first_seen_within`, results show the newest discoveries first. Other searches show the most recently posted roles first. Pass `next_cursor` back as `cursor` for the next page.
          *     By default only open postings are returned (`status: open`). `status: closed` or `status: any` also
          *     returns postings that left their board. A posting that leaves its board is marked `closed` and kept
          *     for 30 days, then removed. `closed_at` is when the crawler noticed, up to one crawl interval after it
@@ -1604,7 +1604,7 @@ export interface paths {
          *
          *     With `find_contacts: true` the request also costs 5 credits for each posting that gets contacts; a posting
          *     that already names people, or for which nothing is found, costs nothing extra, and a cached lookup costs
-         *     the same as a fresh one. The organization must have room for 2 + 5 × `limit` when the request starts.
+         *     the same as a fresh one. An exact `posting_id` reserves 7 credits. Other contact searches reserve 2 + 5 × `limit`.
          *     `find_contacts` caps `limit` at 10 and can take up to about 30 seconds.
          *
          *     Unknown fields are a `400`. A search with a blank or missing `title` and no other filter is `400 ERR::REQUEST::MISSING_PARAMETER`; every
@@ -4226,14 +4226,20 @@ export interface components {
              * @description Words to match in the job title. Web-search syntax: `backend engineer` matches both words,
              *     `"staff engineer"` a phrase, `engineer -senior` excludes a word, `ml or "machine learning"`
              *     matches either. Optional: a blank title is treated as absent. Without a title, the request
-             *     must carry at least one filter (`posted_within`, `region`, `country`, `workplace`,
+             *     must carry at least one filter (`posting_id`, `companies`, `first_seen_within`, `posted_within`, `region`, `country`, `workplace`,
              *     `visa_sponsorship: true`, `platforms`, `seniority`, `employment_type`, `skills`, `language`
              *     or `salary_min`), or it is a `400` with `ERR::REQUEST::MISSING_PARAMETER`.
              * @example backend engineer -senior
              */
             title?: string;
+            /** @description Match any listed employer by exact company name, ignoring case and outer spaces. Nothing else is fuzzy, so "Stripe" does not match "Stripe, Inc." Counts as a filter on its own. */
+            companies?: string[];
+            /** @description Exact platform-prefixed ID from a search result. Use status any to include closed postings. */
+            posting_id?: string;
+            /** @description Match postings first indexed by Spicrawl in this rolling window, independently of the posting date. */
+            first_seen_within?: string;
             /**
-             * @description Only postings first seen within this window, as hours (`1h` to `72h`) or days (`1d` to `30d`).
+             * @description Only postings with a posting date within this window, as hours (`1h` to `72h`) or days (`1d` to `30d`).
              *     Omitted means any age. Results are only as fresh as the crawl: boards are re-read about every
              *     6 hours, so a posting from the last hour may not be indexed yet.
              * @example 6h
@@ -4323,6 +4329,39 @@ export interface components {
             include_description?: boolean;
         };
         JobSearchResponse: {
+            /** @description Optional first-page summary for a target company list. Includes requested employers with matching postings beyond this page and unmatched employers, even on an empty first page. Names retain input order and case-insensitive duplicates appear once. If the check is unavailable the field is omitted. */
+            company_matches?: {
+                company: string;
+                matched: boolean;
+                /** @description A representative posting matching the submitted filters, when available. */
+                posting_url?: string;
+                /** @description Title of the same representative posting. */
+                posting_title?: string;
+                /** @description ID of the representative posting. Use this as the posting_id filter to recheck that exact role. */
+                posting_id?: string;
+                /**
+                 * @description Indexed status of the representative posting at search time.
+                 * @enum {string}
+                 */
+                posting_status?: "open" | "closed";
+                /**
+                 * Format: date-time
+                 * @description When Spicrawl last observed that posting.
+                 */
+                last_seen_at?: string;
+                /**
+                 * Format: date-time
+                 * @description When Spicrawl recorded that posting as closed. Only present for closed postings.
+                 */
+                closed_at?: string;
+                /**
+                 * Format: date-time
+                 * @description When Spicrawl first indexed that posting.
+                 */
+                first_seen_at?: string;
+            }[];
+            /** @description Present and true when an empty first-page employer search has a confirmed match with both date filters cleared. The check costs no extra credits. An absent field gives no information about other dates. */
+            matches_without_date_filters?: boolean;
             /** @description Newest first. */
             jobs: components["schemas"]["JobPosting"][];
             /** @description Pass it back as `cursor` to read the next page. */
