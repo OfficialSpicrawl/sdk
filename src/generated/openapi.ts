@@ -4468,6 +4468,11 @@ export interface components {
             closed_at?: string;
             /** @description The posting's plain text. Present only when `include_description` was `true`. May be empty when the description is not available. */
             description?: string;
+            /**
+             * @description Available lookup source for this posting when it has no named people. Checking availability does not perform a lookup.
+             * @enum {string}
+             */
+            contact_lookup_source?: "yc_company_page" | "company_site";
             /** @description Hiring contacts. Usually empty. Entries from the posting itself (YC hiring managers; Wellfound founders and hiring contact), and, with `find_contacts`, contacts found for the company. */
             people: components["schemas"]["JobPerson"][];
         };
