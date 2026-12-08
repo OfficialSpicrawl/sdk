@@ -3,6 +3,14 @@
 All notable changes to `@spicrawl/sdk` are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.4.0 — 2026-12-07
+
+- **Added:** map a site, `client.map(params)` (`POST /v1/map`). It lists a site's URLs at once, filtered with `include_paths` and `exclude_paths`, and returns `links`, `total`, `truncated`, `complete` and `credits_charged`.
+- **Added:** crawl a site, `client.crawl`: `start(params)` (`POST /v1/crawl`), `get(id)`, `pages(id, { status, cursor, limit })`, `cancel(id)` and `list()`. `pages()` returns a `PagePromise`: await it for one page, or `for await` it to follow `next_cursor`. `waitForCompletion(id, { pollIntervalMs, timeoutMs, onProgress })` polls until the crawl is `completed`, `failed` or `cancelled`. A third running crawl is a `ConflictError`.
+- **Added:** crawl `scrape_options` take `links: true` (each done page has `links`, absolute URLs), `ai_extract` with exactly one of `{ prompt }` or `{ schema }` (each done page has `data`; extra credits per page, as on a scrape) and `response_format: "json"`. `CrawlPage` gains `links`, `data` and `metadata.content_truncated` (content is capped at 1 MiB).
+- **Added:** webhook endpoints can subscribe to `crawl.started`, `crawl.page`, `crawl.completed` and `crawl.failed` (`WebhookEvent`).
+- The `MapRequest`, `MapResponse`, `CrawlCreate`, `Crawl`, `CrawlPage` and related types are exported. The bundled `openapi.yaml` and generated types cover the new endpoints. No existing method changed.
+
 ## 0.3.0 — 2026-12-03
 
 - **Added:** job search, `client.jobs.search(params)` (`POST /v1/jobs/search`). Await it for one page of postings (`page.data`, with `page.body.credits_used` and `next_cursor`), or `for await` it to walk every posting across pages. It costs 2 credits per page, plus 5 per posting that gets contacts with `find_contacts`. The `JobSearchParams`, `JobSearchResponse` and `JobPosting` types are exported.

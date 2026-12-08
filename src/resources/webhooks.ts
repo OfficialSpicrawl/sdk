@@ -17,7 +17,7 @@ import type {
 const enc = encodeURIComponent;
 
 /**
- * Webhook endpoints: `/v1/webhooks`. Spicrawl POSTs signed events (`batch.*`, `monitor.*`) to
+ * Webhook endpoints: `/v1/webhooks`. Spicrawl POSTs signed events (`batch.*`, `monitor.*`, `crawl.*`) to
  * each endpoint. Check each delivery with `verifyWebhookSignature()`.
  */
 export class Webhooks {

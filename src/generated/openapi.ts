@@ -514,6 +514,179 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List the URLs of a site
+         * @description Returns the URLs found on one site, without fetching their content. It reads the site's sitemaps and, by
+         *     default, the links on the start page, and answers synchronously. Use it to see what a site holds before you
+         *     crawl it, or to pick the pages to send to `/v1/batch`.
+         *
+         *     `links` holds the start URL first, then every URL that passed `include_paths`, `exclude_paths` and the host
+         *     rule (the exact host, or its subdomains with `allow_subdomains`). Each link carries its `source` (`sitemap`
+         *     or `links`) and, for sitemap entries, `lastmod`. `truncated` is true when more URLs matched than `limit`
+         *     allows. `complete` is true when every sitemap was read, even though the start page's links are read too. It is false when a sitemap could not be read, or with `sitemap: skip`.
+         *
+         *     Each fetch discovery makes (the start page and each sitemap file) is an ordinary scrape and bills itself.
+         *     `credits_charged`, and the `X-Credits-Charged` header, hold their sum. `robots.txt` is honoured.
+         *
+         *     A missing `url` is 400 `ERR::REQUEST::MISSING_PARAMETER`. A `url` that cannot be parsed, is not `http` or
+         *     `https`, or has no host is 400 `ERR::SECURITY::INVALID_URL`. A bad `limit`, `sitemap` or path pattern is 400
+         *     `ERR::REQUEST::INVALID_PARAMETER`. Running out of credits mid-map is 402.
+         *
+         *     Scope `scrape`.
+         */
+        post: operations["mapCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crawl": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List recent crawls
+         * @description The calling organization's 20 most recent crawls, newest first, as status objects without pages. Not
+         *     paginated. Read pages with `GET /v1/crawl/{crawlID}/pages`.
+         *
+         *     Scope `batch` or `read`.
+         */
+        get: operations["crawlList"];
+        put?: never;
+        /**
+         * Start a crawl
+         * @description Starts crawling a site from `url` and answers `202` at once with the crawl `id`. The crawl follows the site's
+         *     sitemaps and links, fetches each page as a `/v1/scrape` call made with your key, and keeps the content for 72
+         *     hours. Poll `GET /v1/crawl/{crawlID}` until `status` is not `running`, then read
+         *     `GET /v1/crawl/{crawlID}/pages`.
+         *
+         *     `limit` is required: the most pages the crawl may discover. It is capped by the plan: 100 on Free, 1,000 on
+         *     Starter, 10,000 on Pro and Enterprise. `max_depth` counts link hops from the start URL; sitemap URLs
+         *     count as depth 1.
+         *
+         *     Each page that is fetched is billed as the scrape it is. Nothing is charged at submission.
+         *     `estimate_credits` is `limit` times the price of one page (1 credit, 3 with `js_render`), an upper bound.
+         *     `robots.txt` and each sitemap file are fetched as ordinary scrapes, 1 credit each for a plain fetch, and count
+         *     in `credits_used`. `max_credits` is a hard cap: the crawl stops fetching when the next page would pass it, and the pages still
+         *     queued become `over_budget`.
+         *
+         *     `robots.txt` is always honoured, with the agent token `Spicrawl`. One `robots.txt`, the start host's, governs
+         *     the whole crawl, subdomains included. A link it disallows is recorded as a `skipped_robots` page and does not
+         *     count toward `limit`. A `Crawl-delay` makes the crawl fetch one page at a time, with the delay capped at 10
+         *     seconds. If `robots.txt` cannot be read (a 5xx or no answer), the crawl fails with the error
+         *     `robots.txt unreachable`. A 4xx means no restrictions.
+         *
+         *     An organization may have 2 running crawls. A third is refused with 409.
+         *
+         *     Webhook endpoints of the organization that subscribe to them receive `crawl.started` (the crawl object),
+         *     `crawl.page` (one per finished page: `crawl_id`, `url`, `depth`, `status`, `reason`, `target_status`, `credits`,
+         *     `finished_at`, `content` or `content_omitted`, `metadata`, and `links` and `data` when asked for) and, when the
+         *     crawl ends, `crawl.completed` or `crawl.failed` (the crawl object), as for batch jobs. There is no per-crawl
+         *     endpoint.
+         *
+         *     Scope `batch`.
+         */
+        post: operations["crawlCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crawl/{crawlID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a crawl and its progress
+         * @description The crawl's status, its page counts and the credits spent so far. Poll until `status` is `completed`,
+         *     `cancelled` or `failed`. A crawl that was never found, or belongs to another organization, answers 404.
+         *
+         *     Scope `batch` or `read`.
+         */
+        get: operations["crawlGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crawl/{crawlID}/pages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the pages of a crawl
+         * @description The crawl's pages, in discovery order, 50 per page by default. Pages can be read while the crawl runs.
+         *     `content` is present only on `done` pages, in the `response_format` the crawl asked for. Follow
+         *     `next_cursor` until it is null. Content is kept for 72 hours after the crawl finishes; after that the page
+         *     rows remain but `content` is gone.
+         *
+         *     Scope `batch` or `read`.
+         */
+        get: operations["crawlPages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/crawl/{crawlID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a crawl
+         * @description Stops a running crawl; takes no body. Pages still `queued` become `cancelled` and are not billed. A fetch
+         *     already under way finishes and is billed. Answers 200 with the crawl. A crawl that already ended answers
+         *     409 and is unchanged.
+         *
+         *     Scope `batch`.
+         */
+        post: operations["crawlCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/monitors": {
         parameters: {
             query?: never;
@@ -4508,7 +4681,7 @@ export interface components {
          * @description Events an endpoint can subscribe to. `ping` is always delivered and is not listed.
          * @enum {string}
          */
-        WebhookEvent: "batch.completed" | "batch.failed" | "monitor.changed" | "monitor.failed";
+        WebhookEvent: "batch.completed" | "batch.failed" | "monitor.changed" | "monitor.failed" | "crawl.started" | "crawl.page" | "crawl.completed" | "crawl.failed";
         /**
          * @description Body shape. `json` is the signed JSON document. `slack` posts `{"text": summary}` and `discord` posts
          *     `{"content": summary}` (at most 2,000 characters) for incoming-webhook URLs. Signature headers are sent in
@@ -4718,6 +4891,278 @@ export interface components {
             exclude_paths?: string[];
             /** @description Site monitors only. Null removes the cap. */
             max_credits_per_run?: number | null;
+        };
+        /** @description Body of POST /v1/map. Unknown fields are a 400. */
+        MapRequest: {
+            /**
+             * Format: uri
+             * @description The site's start URL, `http` or `https`. Private and internal addresses are refused.
+             * @example https://docs.example.com
+             */
+            url: string;
+            /**
+             * @description The most URLs to return.
+             * @default 1000
+             */
+            limit?: number;
+            /** @description Path patterns a URL must match to be kept. `*` matches any characters. Empty keeps every path. The start URL is exempt. */
+            include_paths?: string[];
+            /** @description Path patterns that drop a URL, even when it matches `include_paths`. */
+            exclude_paths?: string[];
+            /**
+             * @description `include` reads sitemaps and the start page's links. `skip` reads only the start page's links. `only` reads only sitemaps.
+             * @default include
+             * @enum {string}
+             */
+            sitemap?: "include" | "skip" | "only";
+            /**
+             * @description Also keep URLs on subdomains of the start host.
+             * @default false
+             */
+            allow_subdomains?: boolean;
+            /**
+             * @description Render the start page in a browser before reading its links. Billed as `js_render` on `/v1/scrape`.
+             * @default false
+             */
+            js_render?: boolean;
+        };
+        MapLink: {
+            /** Format: uri */
+            url: string;
+            /**
+             * @description The sitemap's `lastmod` for this URL, when it has one.
+             * @example 2026-11-01
+             */
+            lastmod?: string;
+            /**
+             * @description Where the URL was found.
+             * @enum {string}
+             */
+            source: "sitemap" | "links";
+        };
+        /**
+         * @example {
+         *       "url": "https://docs.example.com/",
+         *       "links": [
+         *         {
+         *           "url": "https://docs.example.com/a",
+         *           "lastmod": "2026-11-01",
+         *           "source": "sitemap"
+         *         }
+         *       ],
+         *       "total": 123,
+         *       "truncated": false,
+         *       "complete": true,
+         *       "credits_charged": 3
+         *     }
+         */
+        MapResponse: {
+            /**
+             * Format: uri
+             * @description The start URL, normalised.
+             */
+            url: string;
+            /** @description The start URL first, then every URL that was kept. */
+            links: components["schemas"]["MapLink"][];
+            /** @description The number of entries in `links`. */
+            total: number;
+            /** @description More URLs matched than `limit` allows. */
+            truncated: boolean;
+            /** @description True when every sitemap was read, even though the start page's links are read too. False when a sitemap could not be read, or with `sitemap: skip`. */
+            complete: boolean;
+            /** @description Credits the discovery fetches cost. */
+            credits_charged: number;
+        };
+        /** @description The `/v1/scrape` fields a crawl passes to every page. Any other field is a 400 naming it. */
+        CrawlScrapeOptions: {
+            /**
+             * @default markdown
+             * @enum {string}
+             */
+            response_format?: "markdown" | "html" | "text" | "json";
+            main_content_only?: boolean;
+            /**
+             * @description Return each `done` page's links as `links`, absolute URLs.
+             * @default false
+             */
+            links?: boolean;
+            /** @description Model-driven extraction on every page. Give exactly one of `prompt` or `schema`. Each `done` page then has `data`. Costs extra credits per page, as `ai_extract` does on `/v1/scrape`. */
+            ai_extract?: {
+                /** @description The data to pull, in plain language. */
+                prompt: string;
+            } | {
+                /** @description A JSON schema for the extracted data. */
+                schema: {
+                    [key: string]: unknown;
+                };
+            };
+            /**
+             * @description Render each page in a browser. Each page costs 3 credits instead of 1.
+             * @default false
+             */
+            js_render?: boolean;
+            /** @description Same as `mode` on `/v1/scrape`. */
+            mode?: string;
+            /** @description Same as `wait_for` on `/v1/scrape`. */
+            wait_for?: string;
+            /** @description Sent as `wait_for_timeout` on `/v1/scrape`, so it limits the `wait_for` wait. It is not a limit on the whole fetch. */
+            timeout?: number;
+        };
+        /** @description Body of POST /v1/crawl. Unknown fields are a 400. */
+        CrawlCreate: {
+            /**
+             * Format: uri
+             * @description The start URL, `http` or `https`. Private and internal addresses are refused.
+             */
+            url: string;
+            /** @description The most pages the crawl may discover. At most the plan maximum: 100 on Free, 1,000 on Starter, 10,000 on Pro and Enterprise. */
+            limit: number;
+            /**
+             * @description Link hops from the start URL. Sitemap URLs count as depth 1.
+             * @default 3
+             */
+            max_depth?: number;
+            /** @description Path patterns a page must match. Empty keeps every path. The start URL is exempt. */
+            include_paths?: string[];
+            /** @description Path patterns that drop a page, even when it matches `include_paths`. */
+            exclude_paths?: string[];
+            /**
+             * @description Also crawl subdomains of the start host.
+             * @default false
+             */
+            allow_subdomains?: boolean;
+            /**
+             * @description `include` seeds the crawl from sitemaps and follows links. `skip` ignores sitemaps. `only` crawls the sitemap URLs and follows no links.
+             * @default include
+             * @enum {string}
+             */
+            sitemap?: "include" | "skip" | "only";
+            /**
+             * @description Treat URLs that differ only in their query string as one page.
+             * @default false
+             */
+            ignore_query_params?: boolean;
+            /** @description A hard cap on the credits the crawl may spend. Unset for no cap. */
+            max_credits?: number;
+            scrape_options?: components["schemas"]["CrawlScrapeOptions"];
+        };
+        CrawlCreated: {
+            /**
+             * Format: uuid
+             * @description Use it in every `/v1/crawl/{crawlID}` path.
+             */
+            id: string;
+            /** @example running */
+            status: string;
+            /** Format: uri */
+            url: string;
+            /** @description `limit` times the price of one page: 1 credit, or 3 with `js_render`. An upper bound, not a charge. */
+            estimate_credits: number;
+        };
+        /**
+         * @description `failed` means no page succeeded and something went wrong: every fetched page failed, `robots.txt` could not be read, or credits ran out first. See `error`.
+         * @enum {string}
+         */
+        CrawlStatus: "running" | "completed" | "cancelled" | "failed";
+        /** @description Pages by status. `discovered` is every stored page; `queued` includes pages being fetched. `out_of_scope` counts links that were skipped; they are never stored. */
+        CrawlCounts: {
+            discovered: number;
+            queued: number;
+            done: number;
+            failed: number;
+            duplicate: number;
+            skipped_robots: number;
+            out_of_scope: number;
+            over_budget: number;
+            cancelled: number;
+        };
+        /**
+         * @description The crawl, identical in shape across get, list and cancel. It carries no page content.
+         * @example {
+         *       "id": "0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70",
+         *       "status": "running",
+         *       "url": "https://docs.example.com/",
+         *       "created_at": "2026-12-07T09:30:00Z",
+         *       "finished_at": null,
+         *       "counts": {
+         *         "discovered": 120,
+         *         "queued": 80,
+         *         "done": 38,
+         *         "failed": 1,
+         *         "duplicate": 1,
+         *         "skipped_robots": 0,
+         *         "out_of_scope": 14,
+         *         "over_budget": 0,
+         *         "cancelled": 0
+         *       },
+         *       "truncated": false,
+         *       "credits_used": 39,
+         *       "error": null
+         *     }
+         */
+        Crawl: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["CrawlStatus"];
+            /** Format: uri */
+            url: string;
+            /** Format: date-time */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the crawl ended. Null while it runs.
+             */
+            finished_at?: string | null;
+            counts: components["schemas"]["CrawlCounts"];
+            /** @description More pages were found than `limit` allows, so some were not stored. */
+            truncated: boolean;
+            /** @description Credits spent on fetched pages so far. */
+            credits_used: number;
+            /** @description Why the crawl failed, for example `robots.txt unreachable`. Null otherwise. */
+            error?: string | null;
+        };
+        CrawlList: {
+            data: components["schemas"]["Crawl"][];
+        };
+        /**
+         * @description `queued` waits to be fetched, `fetching` is under way, `done` was fetched and has content, `failed` could
+         *     not be fetched, `duplicate` had the same content as a `done` page (it was fetched and billed, and its links
+         *     are not followed), `skipped_robots` is disallowed by `robots.txt`, `over_budget` was left when `max_credits`
+         *     was reached, `cancelled` was left queued at cancel (not billed). A `skipped_robots` page does not count toward the crawl `limit`.
+         * @enum {string}
+         */
+        CrawlPageStatus: "queued" | "fetching" | "done" | "failed" | "duplicate" | "skipped_robots" | "over_budget" | "cancelled";
+        CrawlPage: {
+            /** Format: uri */
+            url: string;
+            /** @description Link hops from the start URL. */
+            depth: number;
+            status: components["schemas"]["CrawlPageStatus"];
+            /** @description Why the page is `failed` or skipped. Null otherwise. */
+            reason?: string | null;
+            /** @description The HTTP status the site answered with. */
+            target_status?: number | null;
+            /** @description Credits this page cost. */
+            credits?: number;
+            /** @description The page in the crawl's `response_format`. Present only on `done` pages, and only for 72 hours. */
+            content?: string;
+            /** @description Absolute URLs found on the page. Present on `done` pages of a crawl started with `scrape_options.links`. */
+            links?: string[];
+            /** @description The extracted JSON. Present on `done` pages of a crawl started with `scrape_options.ai_extract`. */
+            data?: unknown;
+            /** @description Page metadata, such as its title. `content_truncated` is `true` when the content was capped at 1 MiB. */
+            metadata?: {
+                content_truncated?: boolean;
+            } & {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            finished_at?: string | null;
+        };
+        CrawlPageList: {
+            data: components["schemas"]["CrawlPage"][];
+            /** @description Pass it as `cursor` for the next page. Null on the last page. */
+            next_cursor?: string | null;
         };
         MonitorList: {
             data: components["schemas"]["Monitor"][];
@@ -5902,6 +6347,188 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    mapCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MapRequest"];
+            };
+        };
+        responses: {
+            /** @description The URLs found. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    /** @description Credits the discovery fetches cost, the same number as `credits_charged`. */
+                    "X-Credits-Charged"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MapResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["PaymentRequired"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    crawlList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The organization's recent crawls. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    crawlCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CrawlCreate"];
+            };
+        };
+        responses: {
+            /** @description Accepted. The crawl is `running`. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["PaymentRequired"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    crawlGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The crawl. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Crawl"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    crawlPages: {
+        parameters: {
+            query?: {
+                /** @description Only pages in this status. */
+                status?: components["schemas"]["CrawlPageStatus"];
+                /** @description The `next_cursor` of the previous page. Opaque. */
+                cursor?: string;
+                /** @description Pages to return. Default 50, at most 200. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of results. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrawlPageList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    crawlCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The crawl `id`, as returned by POST /v1/crawl. An unknown id and another organization's id both answer 404. */
+                crawlID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The crawl, `cancelled`. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Crawl"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             500: components["responses"]["ServerError"];
         };
     };

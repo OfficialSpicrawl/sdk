@@ -1,5 +1,6 @@
 import { Transport, withMeta, type ClientOptions, type RequestOptions } from "./core.js";
 import { Batch } from "./resources/batch.js";
+import { Crawl } from "./resources/crawl.js";
 import { Brand } from "./resources/brand.js";
 import { Browser } from "./resources/browser.js";
 import { Jobs } from "./resources/jobs.js";
@@ -9,7 +10,7 @@ import { Requests } from "./resources/requests.js";
 import { Sessions } from "./resources/sessions.js";
 import { Usage } from "./resources/usage.js";
 import { Webhooks } from "./resources/webhooks.js";
-import type { KeyInfo, ResponseFormat, ResponseMeta, ScrapeEnvelope, ScrapeRequest, WithMeta } from "./types.js";
+import type { KeyInfo, MapRequest, MapResponse, ResponseFormat, ResponseMeta, ScrapeEnvelope, ScrapeRequest, WithMeta } from "./types.js";
 
 /** Params for `feedback()`. `requestId` is the failed request's id: `err.requestId`, or `_meta.requestId`. */
 export interface FeedbackParams {
@@ -86,6 +87,8 @@ export class Spicrawl {
   /** @internal */
   readonly _transport: Transport;
   readonly batch: Batch;
+  /** Crawl a whole site in the background and read its pages. */
+  readonly crawl: Crawl;
   readonly sessions: Sessions;
   readonly requests: Requests;
   readonly usage: Usage;
@@ -97,7 +100,7 @@ export class Spicrawl {
   readonly brand: Brand;
   /** Search the index of job postings. */
   readonly jobs: Jobs;
-  /** Webhook endpoints that receive signed `batch.*` and `monitor.*` events. */
+  /** Webhook endpoints that receive signed `batch.*`, `monitor.*` and `crawl.*` events. */
   readonly webhooks: Webhooks;
   /** Page and site monitors: watch a URL for changes and get notified. */
   readonly monitors: Monitors;
@@ -105,6 +108,7 @@ export class Spicrawl {
   constructor(options: ClientOptions = {}) {
     this._transport = new Transport(options);
     this.batch = new Batch(this._transport);
+    this.crawl = new Crawl(this._transport);
     this.sessions = new Sessions(this._transport);
     this.requests = new Requests(this._transport);
     this.usage = new Usage(this._transport);
@@ -123,6 +127,15 @@ export class Spicrawl {
   /** What the calling key is: its scopes, environment and organization. Any valid key may call it. */
   key(opts?: RequestOptions): Promise<WithMeta<KeyInfo>> {
     return this._transport.json({ method: "GET", path: "/v1/key" }, opts);
+  }
+
+  /**
+   * List a site's URLs (`POST /v1/map`), answered at once. `links` starts with the start URL;
+   * `truncated` is true when more URLs matched than `limit`. Each fetch the map makes is billed
+   * as a scrape (`credits_charged`), so this is not retried after it may have reached the server.
+   */
+  map(params: MapRequest, opts?: RequestOptions): Promise<WithMeta<MapResponse>> {
+    return this._transport.json({ method: "POST", path: "/v1/map", body: params }, opts);
   }
 
   /**
