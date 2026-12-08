@@ -56,7 +56,7 @@ It prints the page as Markdown, then the target site's status, the engine that r
 - **Structured data extraction** with CSS selectors, XPath, a typed JSON Schema, or page metadata (JSON-LD, OpenGraph), at no extra credits.
 - **Screenshots and PDFs** of a full page or a single element.
 - **Batch jobs of up to 10,000 URLs per call** (100,000 per open job), with results streamed as JSON Lines.
-- **Map and crawl** a whole site: list its URLs, or crawl it and read every page as Markdown, HTML, text or JSON, with each page's links (`scrape_options.links`) or data extracted by a prompt or schema (`scrape_options.ai_extract`, extra credits per page).
+- **Map and crawl** a whole site: list its URLs, or crawl it and read every page as Markdown, HTML, text or JSON, with each page's title, description, language and canonical URL (`metadata`) and, when asked for, its links (`scrape_options.links`).
 - **Sessions** that keep cookies and storage across scrapes, and **your own proxy** (HTTP, HTTPS, SOCKS5) on any request.
 - **Partner accounts:** provision a workspace, API key, shared balance and tiers for each of your own users.
 - **Brand assets** (logos, colors, fonts, links) from one rendered page load, **webhooks** with signed deliveries, and **monitors** that watch a page or a whole site for changes.

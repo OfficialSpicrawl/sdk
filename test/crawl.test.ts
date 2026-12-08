@@ -67,19 +67,18 @@ describe("crawl", () => {
     expect(r._meta.status).toBe(202);
   });
 
-  it("start sends links, ai_extract and json format; pages carry links and data", async () => {
+  it("start sends links and json format; pages carry links and metadata", async () => {
     const { client, calls } = mock(
       () => json({ id: "c1", status: "running", url: "https://a.com/", estimate_credits: 5 }, 202),
-      () => json({ data: [{ ...pg("u1"), links: ["https://a.com/x"], data: { title: "T" }, metadata: { content_truncated: true } }], next_cursor: null }),
+      () => json({ data: [{ ...pg("u1"), links: ["https://a.com/x"], metadata: { title: "T", description: "D", lang: "en", canonical: "https://a.com/", content_truncated: true } }], next_cursor: null }),
     );
-    const scrape_options = { response_format: "json", links: true, ai_extract: { prompt: "the title" } } as const;
+    const scrape_options = { response_format: "json", links: true } as const;
     await client.crawl.start({ url: "https://a.com", limit: 5, scrape_options });
     expect(body(calls[0]!).scrape_options).toEqual(scrape_options);
-    await client.crawl.start({ url: "https://a.com", limit: 5, scrape_options: { ai_extract: { schema: { type: "object" } } } }).catch(() => {});
     const page = await client.crawl.pages("c1");
     const p = page.data[0]!;
     expect(p.links).toEqual(["https://a.com/x"]);
-    expect(p.data).toEqual({ title: "T" });
+    expect(p.metadata).toMatchObject({ title: "T", description: "D", lang: "en", canonical: "https://a.com/" });
     expect(p.metadata?.content_truncated).toBe(true);
   });
 

@@ -7,7 +7,7 @@ All notable changes to `@spicrawl/sdk` are documented here. This project follows
 
 - **Added:** map a site, `client.map(params)` (`POST /v1/map`). It lists a site's URLs at once, filtered with `include_paths` and `exclude_paths`, and returns `links`, `total`, `truncated`, `complete` and `credits_charged`.
 - **Added:** crawl a site, `client.crawl`: `start(params)` (`POST /v1/crawl`), `get(id)`, `pages(id, { status, cursor, limit })`, `cancel(id)` and `list()`. `pages()` returns a `PagePromise`: await it for one page, or `for await` it to follow `next_cursor`. `waitForCompletion(id, { pollIntervalMs, timeoutMs, onProgress })` polls until the crawl is `completed`, `failed` or `cancelled`. A third running crawl is a `ConflictError`.
-- **Added:** crawl `scrape_options` take `links: true` (each done page has `links`, absolute URLs), `ai_extract` with exactly one of `{ prompt }` or `{ schema }` (each done page has `data`; extra credits per page, as on a scrape) and `response_format: "json"`. `CrawlPage` gains `links`, `data` and `metadata.content_truncated` (content is capped at 1 MiB).
+- **Added:** crawl `scrape_options` take `links: true` (each done page has `links`, absolute URLs) and `response_format: "json"`. `CrawlPage` gains `links`, `metadata.title`, `metadata.description`, `metadata.lang`, `metadata.canonical` and `metadata.content_truncated` (content is capped at 1 MiB).
 - **Added:** webhook endpoints can subscribe to `crawl.started`, `crawl.page`, `crawl.completed` and `crawl.failed` (`WebhookEvent`).
 - The `MapRequest`, `MapResponse`, `CrawlCreate`, `Crawl`, `CrawlPage` and related types are exported. The bundled `openapi.yaml` and generated types cover the new endpoints. No existing method changed.
 

@@ -593,7 +593,7 @@ export interface paths {
          *
          *     Webhook endpoints of the organization that subscribe to them receive `crawl.started` (the crawl object),
          *     `crawl.page` (one per finished page: `crawl_id`, `url`, `depth`, `status`, `reason`, `target_status`, `credits`,
-         *     `finished_at`, `content` or `content_omitted`, `metadata`, and `links` and `data` when asked for) and, when the
+         *     `finished_at`, `content` or `content_omitted`, `metadata` with the page's `title`, `description`, `lang` and `canonical`, and `links` when asked for) and, when the
          *     crawl ends, `crawl.completed` or `crawl.failed` (the crawl object), as for batch jobs. There is no per-crawl
          *     endpoint.
          *
@@ -4986,16 +4986,6 @@ export interface components {
              * @default false
              */
             links?: boolean;
-            /** @description Model-driven extraction on every page. Give exactly one of `prompt` or `schema`. Each `done` page then has `data`. Costs extra credits per page, as `ai_extract` does on `/v1/scrape`. */
-            ai_extract?: {
-                /** @description The data to pull, in plain language. */
-                prompt: string;
-            } | {
-                /** @description A JSON schema for the extracted data. */
-                schema: {
-                    [key: string]: unknown;
-                };
-            };
             /**
              * @description Render each page in a browser. Each page costs 3 credits instead of 1.
              * @default false
@@ -5148,10 +5138,16 @@ export interface components {
             content?: string;
             /** @description Absolute URLs found on the page. Present on `done` pages of a crawl started with `scrape_options.links`. */
             links?: string[];
-            /** @description The extracted JSON. Present on `done` pages of a crawl started with `scrape_options.ai_extract`. */
-            data?: unknown;
-            /** @description Page metadata, such as its title. `content_truncated` is `true` when the content was capped at 1 MiB. */
+            /** @description Page metadata. `content_truncated` is `true` when the content was capped at 1 MiB. */
             metadata?: {
+                /** @description The page's title. */
+                title?: string;
+                /** @description The page's description. */
+                description?: string;
+                /** @description The page's language, as in its `lang` attribute. */
+                lang?: string;
+                /** @description The page's canonical URL. */
+                canonical?: string;
                 content_truncated?: boolean;
             } & {
                 [key: string]: unknown;
