@@ -1,2 +1,2 @@
 /** SDK version; kept in sync with package.json (a test enforces it). */
-export const VERSION = "0.3.0";
+export const VERSION = "0.4.0";

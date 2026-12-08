@@ -35,6 +35,11 @@ export {
   type BatchResultsPage,
   type WaitForCompletionOptions,
 } from "./resources/batch.js";
+export {
+  TERMINAL_CRAWL_STATUSES,
+  type CrawlWaitOptions,
+} from "./resources/crawl.js";
+export type { Crawl as CrawlResource } from "./resources/crawl.js";
 export type { Batch } from "./resources/batch.js";
 export type { Sessions } from "./resources/sessions.js";
 export type { Requests } from "./resources/requests.js";

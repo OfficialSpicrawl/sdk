@@ -122,6 +122,22 @@ export type JobPosting = Schemas["JobPosting"];
 export type JobPerson = Schemas["JobPerson"];
 export type JobSalary = Schemas["JobSalary"];
 
+// ---- Map and crawl --------------------------------------------------------
+export type MapRequest = Schemas["MapRequest"];
+export type MapLink = Schemas["MapLink"];
+export type MapResponse = Schemas["MapResponse"];
+export type CrawlScrapeOptions = Schemas["CrawlScrapeOptions"];
+export type CrawlCreate = Schemas["CrawlCreate"];
+export type CrawlCreated = Schemas["CrawlCreated"];
+export type CrawlStatus = Schemas["CrawlStatus"];
+export type CrawlCounts = Schemas["CrawlCounts"];
+export type Crawl = Schemas["Crawl"];
+export type CrawlList = Schemas["CrawlList"];
+export type CrawlPageStatus = Schemas["CrawlPageStatus"];
+export type CrawlPage = Schemas["CrawlPage"];
+export type CrawlPageList = Schemas["CrawlPageList"];
+export type CrawlPagesParams = Query<"crawlPages">;
+
 // ---- Monitors -------------------------------------------------------------
 export type Monitor = Schemas["Monitor"];
 export type MonitorCreate = Schemas["MonitorCreate"];

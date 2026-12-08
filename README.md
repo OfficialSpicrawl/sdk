@@ -56,6 +56,7 @@ It prints the page as Markdown, then the target site's status, the engine that r
 - **Structured data extraction** with CSS selectors, XPath, a typed JSON Schema, or page metadata (JSON-LD, OpenGraph), at no extra credits.
 - **Screenshots and PDFs** of a full page or a single element.
 - **Batch jobs of up to 10,000 URLs per call** (100,000 per open job), with results streamed as JSON Lines.
+- **Map and crawl** a whole site: list its URLs, or crawl it and read every page as Markdown, HTML, text or JSON, with each page's title, description, language and canonical URL (`metadata`) and, when asked for, its links (`scrape_options.links`).
 - **Sessions** that keep cookies and storage across scrapes, and **your own proxy** (HTTP, HTTPS, SOCKS5) on any request.
 - **Partner accounts:** provision a workspace, API key, shared balance and tiers for each of your own users.
 - **Brand assets** (logos, colors, fonts, links) from one rendered page load, **webhooks** with signed deliveries, and **monitors** that watch a page or a whole site for changes.
@@ -201,6 +202,35 @@ const page1 = await spicrawl.batch.resultsPage(job.id, { limit: 100, status: "fa
 const item = await spicrawl.batch.taskContent(job.id, 0);        // one item's payload: { content, truncated }
 ```
 
+## Map and crawl a whole site
+
+`map()` lists a site's URLs and answers at once. `crawl` fetches the pages too, in the background, and keeps the content for 72 hours. Each fetch is billed as the scrape it is.
+
+```ts
+const map = await spicrawl.map({ url: "https://docs.example.com", include_paths: ["/docs/*"], limit: 1000 });
+console.log(map.total, map.truncated, map.credits_charged);
+for (const l of map.links) console.log(l.url, l.source); // "sitemap" or "links"
+
+const started = await spicrawl.crawl.start({
+  url: "https://docs.example.com",
+  limit: 200,
+  max_depth: 3,
+  max_credits: 500, // hard cap
+  scrape_options: { response_format: "markdown", main_content_only: true },
+});
+const done = await spicrawl.crawl.waitForCompletion(started.id, { pollIntervalMs: 3000, timeoutMs: 600_000 });
+console.log(done.status, done.counts, done.credits_used);
+
+for await (const page of spicrawl.crawl.pages(started.id, { status: "done" })) {
+  console.log(page.url, page.content?.length);
+}
+```
+
+- `crawl.start()` answers 202 and charges nothing up front. At most 2 crawls run at once; a third throws `ConflictError` (409). It is never retried once it may have reached the server.
+- `crawl.get(id)` returns the status (`running`, `completed`, `cancelled` or `failed`), per-status `counts` and `credits_used`. `crawl.cancel(id)` stops a running crawl. `crawl.list()` returns your 20 most recent crawls.
+- `crawl.pages(id, { status, cursor, limit })` returns a `PagePromise`: `await` it for one page, or `for await` it to follow `next_cursor`. Pages can be read while the crawl runs. `content` is set on `done` pages only.
+- `crawl.waitForCompletion()` polls until the crawl finishes and throws `APITimeoutError` after `timeoutMs`.
+
 ## Keep cookies and logins with sessions
 
 A session keeps cookies and web storage across scrapes, so a login carries over to later requests.
@@ -297,7 +327,7 @@ for await (const job of results) {
 
 ## Webhooks
 
-Webhook endpoints receive signed `batch.completed`, `batch.failed`, `monitor.changed` and `monitor.failed` events. The payload is a notification: fetch anything else you need with the API.
+Webhook endpoints receive signed `batch.completed`, `batch.failed`, `monitor.changed`, `monitor.failed`, `crawl.started`, `crawl.page`, `crawl.completed` and `crawl.failed` events. The payload is a notification: fetch anything else you need with the API.
 
 ```ts
 const { secret } = await spicrawl.webhooks.create({
@@ -349,7 +379,7 @@ const { data: changes } = await spicrawl.monitors.changes(monitor.id, { limit: 1
 
 ## Pagination
 
-`batch.list()`, `sessions.list()`, `requests.list()`, `partner.users.list()`, `monitors.pages()` and `jobs.search()` return a `PagePromise`. `await` it for one page, or `for await` it to walk every item on every page:
+`batch.list()`, `crawl.pages()`, `sessions.list()`, `requests.list()`, `partner.users.list()`, `monitors.pages()` and `jobs.search()` return a `PagePromise`. `await` it for one page, or `for await` it to walk every item on every page:
 
 ```ts
 let page = await spicrawl.requests.list({ limit: 50 });
