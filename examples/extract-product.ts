@@ -1,4 +1,4 @@
-// Render a JavaScript page and extract structured fields with CSS selectors.
+// Extract structured fields with CSS selectors.
 // Run: SPICRAWL_API_KEY=spicrawl_live_... npx tsx examples/extract-product.ts
 import { Spicrawl, isSpicrawlError } from "@spicrawl/sdk";
 
@@ -7,7 +7,6 @@ const spicrawl = new Spicrawl();
 try {
   const result = await spicrawl.scrape({
     url: "https://example.com",
-    js_render: true,
     extract: { title: "h1", description: "p" },
   });
   console.log("target status:", result.status);

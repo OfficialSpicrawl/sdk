@@ -80,7 +80,7 @@ function formatOf(contentType: string): ScrapeRawResult["format"] {
  * ```ts
  * import { Spicrawl } from "@spicrawl/sdk";
  * const spicrawl = new Spicrawl(); // reads SPICRAWL_API_KEY
- * const page = await spicrawl.scrape({ url: "https://example.com", js_render: true });
+ * const page = await spicrawl.scrape({ url: "https://example.com" });
  * ```
  */
 export class Spicrawl {
