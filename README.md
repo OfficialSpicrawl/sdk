@@ -52,7 +52,7 @@ It prints the page as Markdown, then the target site's status, the engine that r
 ## Features
 
 - **5 output formats** from one call: HTML, Markdown, plain text, PDF, or a JSON envelope with extracted `data`.
-- **JavaScript rendering** with nothing to set: with no engine options, Spicrawl fetches the page and renders it only when the fetch is blocked or empty, billing only the step that worked. `js_render: true` forces JavaScript rendering (3 credits); `js_render: false` forces a plain fetch.
+- **JavaScript rendering** with nothing to set: with no engine options, Spicrawl fetches the page and renders it only when the fetch is blocked or empty, billing only the step that worked. Leave `js_render` unset for normal and blocked pages; set `js_render: true` when a page loads part of its content with scripts, or you need `wait_for`, `actions` or a screenshot (1 credit); `js_render: false` forces a plain fetch.
 - **Structured data extraction** with CSS selectors, XPath, a typed JSON Schema, or page metadata (JSON-LD, OpenGraph), at no extra credits.
 - **Screenshots and PDFs** of a full page or a single element.
 - **Batch jobs of up to 10,000 URLs per call** (100,000 per open job), with results streamed as JSON Lines.
@@ -77,7 +77,7 @@ const spicrawl = new Spicrawl();
 `scrape(params, options?)` sends `POST /v1/scrape` and returns the typed JSON envelope: `status` (the target site's status), `content`, `headers`, `credits`, `engine`, `warnings`, plus `data`, `links` or `screenshots` when you ask for them.
 
 ```ts
-const page = await spicrawl.scrape({ url: "https://example.com", mode: "auto", wait_for: "h1" });
+const page = await spicrawl.scrape({ url: "https://example.com", js_render: true, wait_for: "h1" });
 console.log(page.status, page.engine, page.credits);
 console.log(page.content.slice(0, 200));
 ```
@@ -586,7 +586,7 @@ for (const call of completion.choices[0].message.tool_calls ?? []) {
 
 ### Is Spicrawl free?
 
-Spicrawl bills credits per successful request, and every organization gets a monthly credit allowance: during the beta, one plan of 1,000 credits per month. With no engine options a scrape costs 1 credit for a fetch or a JavaScript render and 2 for a full browser, whichever step served; `js_render: true` costs 3 and full-browser rendering you ask for (screenshots, PDF, `actions`) 8; failed requests cost 0. See [Credits](https://docs.spicrawl.com/credits).
+Spicrawl bills credits per successful request, and every organization gets a monthly credit allowance: during the beta, one plan of 1,000 credits per month. With no engine options a scrape costs 1 credit for a fetch or a JavaScript render and 2 for a full browser, whichever step served; `js_render: true` costs 1 and full-browser rendering you ask for (screenshots, PDF, `actions`) 8; failed requests cost 0. See [Credits](https://docs.spicrawl.com/credits).
 
 ### Are cached results free?
 
@@ -594,7 +594,7 @@ No. A cache hit is billed at the same price as the fetch that stored it; the cac
 
 ### Does it render JavaScript?
 
-Yes, with nothing to set: Spicrawl renders only when the page needs it. `js_render: true` forces JavaScript rendering (3 credits), `js_render: false` forces a plain fetch, and screenshots, PDF and `actions` use full-browser rendering, which Spicrawl picks for you. `wait_for` waits for a CSS selector; it, like `actions` and `block_resources`, needs `js_render: true` or `mode: "auto"`, or the request is refused with a 400.
+Yes. Left unset, Spicrawl renders only when a page is blocked or an empty script shell. Set `js_render: true` (1 credit) when a page loads part of its content with scripts; `js_render: false` forces a plain fetch, and screenshots, PDF and `actions` use full-browser rendering, which Spicrawl picks for you. `wait_for` waits for a CSS selector; it, like `actions` and `block_resources`, needs `js_render: true` or `mode: "auto"`, or the request is refused with a 400.
 
 ### Why didn't my scrape throw when the site returned 404?
 
