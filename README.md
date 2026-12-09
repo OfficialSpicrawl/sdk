@@ -77,7 +77,7 @@ const spicrawl = new Spicrawl();
 `scrape(params, options?)` sends `POST /v1/scrape` and returns the typed JSON envelope: `status` (the target site's status), `content`, `headers`, `credits`, `engine`, `warnings`, plus `data`, `links` or `screenshots` when you ask for them.
 
 ```ts
-const page = await spicrawl.scrape({ url: "https://example.com", wait_for: "h1" });
+const page = await spicrawl.scrape({ url: "https://example.com", mode: "auto", wait_for: "h1" });
 console.log(page.status, page.engine, page.credits);
 console.log(page.content.slice(0, 200));
 ```
@@ -594,7 +594,7 @@ No. A cache hit is billed at the same price as the fetch that stored it; the cac
 
 ### Does it render JavaScript?
 
-Yes, with nothing to set: Spicrawl renders only when the page needs it. `js_render: true` forces JavaScript rendering (3 credits), `js_render: false` forces a plain fetch, and screenshots, PDF and `actions` use full-browser rendering, which Spicrawl picks for you. `wait_for` waits for a CSS selector.
+Yes, with nothing to set: Spicrawl renders only when the page needs it. `js_render: true` forces JavaScript rendering (3 credits), `js_render: false` forces a plain fetch, and screenshots, PDF and `actions` use full-browser rendering, which Spicrawl picks for you. `wait_for` waits for a CSS selector; it, like `actions` and `block_resources`, needs `js_render: true` or `mode: "auto"`, or the request is refused with a 400.
 
 ### Why didn't my scrape throw when the site returned 404?
 
