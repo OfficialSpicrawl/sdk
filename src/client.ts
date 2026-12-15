@@ -1,5 +1,6 @@
 import { Transport, withMeta, type ClientOptions, type RequestOptions } from "./core.js";
 import { Batch } from "./resources/batch.js";
+import { Audit } from "./resources/audit.js";
 import { Crawl } from "./resources/crawl.js";
 import { Brand } from "./resources/brand.js";
 import { Browser } from "./resources/browser.js";
@@ -89,6 +90,8 @@ export class Spicrawl {
   readonly batch: Batch;
   /** Crawl a whole site in the background and read its pages. */
   readonly crawl: Crawl;
+  /** Audit a website and its social profiles; the report lists findings with evidence, no verdict. */
+  readonly audit: Audit;
   readonly sessions: Sessions;
   readonly requests: Requests;
   readonly usage: Usage;
@@ -100,7 +103,7 @@ export class Spicrawl {
   readonly brand: Brand;
   /** Search the index of job postings. */
   readonly jobs: Jobs;
-  /** Webhook endpoints that receive signed `batch.*`, `monitor.*` and `crawl.*` events. */
+  /** Webhook endpoints that receive signed `batch.*`, `monitor.*`, `crawl.*` and `audit.*` events. */
   readonly webhooks: Webhooks;
   /** Page and site monitors: watch a URL for changes and get notified. */
   readonly monitors: Monitors;
@@ -109,6 +112,7 @@ export class Spicrawl {
     this._transport = new Transport(options);
     this.batch = new Batch(this._transport);
     this.crawl = new Crawl(this._transport);
+    this.audit = new Audit(this._transport);
     this.sessions = new Sessions(this._transport);
     this.requests = new Requests(this._transport);
     this.usage = new Usage(this._transport);

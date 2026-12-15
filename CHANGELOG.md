@@ -3,6 +3,12 @@
 All notable changes to `@spicrawl/sdk` are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.5.0 — 2026-12-15
+
+- **Added:** audit a website, `client.audit`: `start(params)` (`POST /v1/audit`), `get(id)`, `list({ limit, cursor })`, `cancel(id)` and `waitForCompletion(id, { pollIntervalMs, timeoutMs, onProgress })`. The report lists findings with evidence and a count per severity; it has no verdict and no score, and `coverage` lists what could not be checked. `list()` returns a `PagePromise`: await it for one page, or `for await` it to follow `next_cursor`. Each page fetched is billed as the scrape it is. A third running audit is a `ConflictError`. `start()` is never retried once it may have reached the server.
+- **Added:** webhook endpoints can subscribe to `audit.completed` and `audit.failed` (`WebhookEvent`).
+- The `Audit`, `AuditCreate`, `AuditCreated`, `AuditReport`, `AuditFinding` and related types are exported. The bundled `openapi.yaml` and generated types are refreshed from the current API spec. No existing method changed.
+
 ## 0.4.0 — 2026-12-07
 
 - **Added:** map a site, `client.map(params)` (`POST /v1/map`). It lists a site's URLs at once, filtered with `include_paths` and `exclude_paths`, and returns `links`, `total`, `truncated`, `complete` and `credits_charged`.

@@ -158,6 +158,30 @@ export type MonitorFailedEvent = Schemas["MonitorFailedEvent"];
 export type MonitorChangesParams = Query<"monitorsChanges">;
 export type MonitorPagesParams = Query<"monitorsPages">;
 
+// ---- Audit ----------------------------------------------------------------
+export type AuditCreate = Schemas["AuditCreate"];
+export type AuditCreated = Schemas["AuditCreated"];
+export type AuditStatus = Schemas["AuditStatus"];
+export type AuditError = Schemas["AuditError"];
+export type Audit = Schemas["Audit"];
+export type AuditList = Schemas["AuditList"];
+export type AuditReport = Schemas["AuditReport"];
+export type AuditSummary = Schemas["AuditSummary"];
+export type AuditFinding = Schemas["AuditFinding"];
+export type AuditEvidence = Schemas["AuditEvidence"];
+export type AuditDeclared = Schemas["AuditDeclared"];
+export type AuditPageResult = Schemas["AuditPageResult"];
+export type AuditPageFacts = Schemas["AuditPageFacts"];
+export type AuditBusiness = Schemas["AuditBusiness"];
+export type AuditDomain = Schemas["AuditDomain"];
+export type AuditSocial = Schemas["AuditSocial"];
+export type AuditPost = Schemas["AuditPost"];
+export type AuditCompany = Schemas["AuditCompany"];
+export type AuditCoverage = Schemas["AuditCoverage"];
+export type AuditScreenshot = Schemas["AuditScreenshot"];
+export type AuditChanges = Schemas["AuditChanges"];
+export type AuditListParams = Query<"auditList">;
+
 // ---- Errors ---------------------------------------------------------------
 export type Problem = Schemas["Problem"];
 export type ProblemDiagnostics = Schemas["ProblemDiagnostics"];

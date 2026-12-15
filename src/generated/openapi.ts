@@ -17,7 +17,7 @@ export interface paths {
          *
          *     How a request is rendered (cheapest first). You do not choose: Spicrawl picks the cheapest path that can do what the request asks.
          *     - Default (plain fetch, 1 credit): plain HTTP, no JavaScript, presenting a current browser TLS/HTTP2 fingerprint (`impersonate`, on by default and free; `impersonate=false` turns it off).
-         *     - `js_render=true` (JavaScript rendering, 3 credits): content is built by JavaScript, or you need wait/wait_for/block_resources/network_capture.
+         *     - `js_render=true` (JavaScript rendering, 1 credit): content is built by JavaScript, or you need wait/wait_for/block_resources/network_capture.
          *     - Screenshots, `response_format=pdf`, `actions` and `scroll_pages` use full-browser rendering (8 credits). `stealth=true` (full-browser rendering hardened against bot detection, 25 credits) is coming soon.
          *     - `mode=auto`: unsure - escalates through the available rendering tiers, bills only the tier that worked.
          *     - Managed proxy pools (`premium_proxy`) are coming soon; during the beta pass your own proxy with `proxy`.
@@ -40,7 +40,7 @@ export interface paths {
          *
          *     How a request is rendered (cheapest first). You do not choose: Spicrawl picks the cheapest path that can do what the request asks.
          *     - Default (plain fetch, 1 credit): plain HTTP, no JavaScript, presenting a current browser TLS/HTTP2 fingerprint (`impersonate`, on by default and free; `impersonate=false` turns it off).
-         *     - `js_render=true` (JavaScript rendering, 3 credits): content is built by JavaScript, or you need wait/wait_for/block_resources/network_capture.
+         *     - `js_render=true` (JavaScript rendering, 1 credit): content is built by JavaScript, or you need wait/wait_for/block_resources/network_capture.
          *     - Screenshots, `response_format=pdf`, `actions` and `scroll_pages` use full-browser rendering (8 credits). `stealth=true` (full-browser rendering hardened against bot detection, 25 credits) is coming soon.
          *     - `mode=auto`: unsure - escalates through the available rendering tiers, bills only the tier that worked.
          *     - Managed proxy pools (`premium_proxy`) are coming soon; during the beta pass your own proxy with `proxy`.
@@ -108,6 +108,7 @@ export interface paths {
          * @description Lists this API key's project's jobs, newest first (`submitted_at` desc, then id desc). Jobs of other
          *     projects in the organization are not visible to this key. Each entry is the full job object with progress.
          *     To page, pass `next_cursor` back as `cursor`; when `next_cursor` is absent there are no more jobs.
+         *     `GET /v1/batches` is an alias of this operation and takes the same parameters and responses.
          */
         get: operations["batchList"];
         put?: never;
@@ -370,7 +371,7 @@ export interface paths {
         /**
          * Register a webhook endpoint
          * @description Registers an HTTPS URL that receives signed notifications: `batch.completed` and `batch.failed` for batch
-         *     jobs, and `monitor.changed` and `monitor.failed` for monitors. Notify-only: the payload carries the job or
+         *     jobs, `monitor.changed` and `monitor.failed` for monitors, and `crawl.started`, `crawl.page`, `crawl.completed` and `crawl.failed` for crawls, and `audit.completed` and `audit.failed` for audits. Notify-only: the payload carries the job or
          *     monitor summary, and you fetch anything else yourself.
          *
          *     The response is the endpoint plus `secret`, the signing secret. It is returned here and from
@@ -578,7 +579,7 @@ export interface paths {
          *     count as depth 1.
          *
          *     Each page that is fetched is billed as the scrape it is. Nothing is charged at submission.
-         *     `estimate_credits` is `limit` times the price of one page (1 credit, 3 with `js_render`), an upper bound.
+         *     `estimate_credits` is `limit` times the price of one page (1 credit, 3 with `js_render`), an upper bound. It leaves out discovery (`robots.txt` and each sitemap file, 1 credit each), which `max_credits` does cover.
          *     `robots.txt` and each sitemap file are fetched as ordinary scrapes, 1 credit each for a plain fetch, and count
          *     in `credits_used`. `max_credits` is a hard cap: the crawl stops fetching when the next page would pass it, and the pages still
          *     queued become `over_budget`.
@@ -591,11 +592,15 @@ export interface paths {
          *
          *     An organization may have 2 running crawls. A third is refused with 409.
          *
-         *     Webhook endpoints of the organization that subscribe to them receive `crawl.started` (the crawl object),
-         *     `crawl.page` (one per finished page: `crawl_id`, `url`, `depth`, `status`, `reason`, `target_status`, `credits`,
-         *     `finished_at`, `content` or `content_omitted`, `metadata` with the page's `title`, `description`, `lang` and `canonical`, and `links` when asked for) and, when the
-         *     crawl ends, `crawl.completed` or `crawl.failed` (the crawl object), as for batch jobs. There is no per-crawl
-         *     endpoint.
+         *     Webhook endpoints of the organization that subscribe to `crawl.started`, `crawl.page`, `crawl.completed`
+         *     or `crawl.failed` receive those events, as for batch jobs. There is no per-crawl endpoint. For `crawl.started`,
+         *     `crawl.completed` and `crawl.failed`, `data` is the crawl object. For `crawl.page`, `data` is
+         *     `{crawl_id, url, depth, status, reason, target_status, credits, finished_at, content, content_omitted, metadata,
+         *     links}`. It is sent for `done`, `failed` and `duplicate` pages. `metadata` and `links` are included
+         *     for `done` and `duplicate` pages, `content` only for `done` pages. `content` is dropped (`content_omitted: true`)
+         *     when it is over 128 KiB or the whole payload is over 200 KiB; read it from `/v1/crawl/{crawlID}/pages`. If the
+         *     payload is still over 200 KiB, `links` is dropped, with `links_omitted` set
+         *     to `true`.
          *
          *     Scope `batch`.
          */
@@ -687,6 +692,109 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List audits
+         * @description The calling organization's audits in the calling key's project, newest first, without reports. Follow
+         *     `next_cursor` until it is null. Read the report with `GET /v1/audit/{auditID}`.
+         *
+         *     Scope `scrape` or `read`.
+         */
+        get: operations["auditList"];
+        put?: never;
+        /**
+         * Start an audit
+         * @description Starts auditing a website and answers `202` at once with the audit `id`. The audit reads the site's pages,
+         *     looks for each required policy and contact page, checks the domain, and reads the brand's social profiles.
+         *     It runs in the background and stops after 5 minutes. Poll `GET /v1/audit/{auditID}` until `status` is
+         *     `completed`, `failed` or `cancelled`, or subscribe a webhook endpoint to `audit.completed` and `audit.failed`.
+         *
+         *     Every check is deterministic, so the same site gives the same findings. The report has no verdict and no
+         *     score: it gives findings with evidence and a count per severity, and you apply your own rules.
+         *
+         *     `preset` picks the checks: `compliance` (vetting a merchant or seller), `brand` (a site and brand review) or
+         *     `full` (both, the default). `region: IN` adds the shipping and pricing pages to the required list.
+         *     `declared` is what you were told about the business; it enables the name check, and a restricted-category
+         *     hit that contradicts `declared.category` is raised to `high`.
+         *
+         *     Each page that is fetched is billed as the scrape it is. There is no audit fee on top. Nothing is charged
+         *     at submission. `estimate_credits` is the most pages the audit may fetch times 3, an upper bound; screenshots
+         *     are not priced into it. An audit that fails or is cancelled is charged only for the pages it already fetched.
+         *
+         *     An organization may have as many running audits as it may have running crawls (2 by default; a third is
+         *     refused with 409). Audits need the plan to include crawl.
+         *
+         *     Webhook endpoints of the organization that subscribe to `audit.completed` or `audit.failed` receive those events.
+         *     `data` is `{id, url, status, credits, status_url, summary, error}`: the audit without its report.
+         *
+         *     Scope `scrape`.
+         */
+        post: operations["auditCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit/{auditID}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The audit `id`, as returned by POST /v1/audit. An unknown id and another organization's id both answer 404. */
+                auditID: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Get an audit and its report
+         * @description The audit's status and credits. `report` is set once `status` is `completed`, and is null before that and
+         *     for a `failed` or `cancelled` audit. Screenshots are removed from a stored report 72 hours after the audit
+         *     completes; the rest of the report is kept.
+         *
+         *     Scope `scrape` or `read`.
+         */
+        get: operations["auditGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/audit/{auditID}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The audit `id`, as returned by POST /v1/audit. An unknown id and another organization's id both answer 404. */
+                auditID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an audit
+         * @description Stops a `queued` or `running` audit; takes no body. A fetch already under way finishes and is billed;
+         *     nothing further is. Answers 200 with the audit. An audit that already finished answers 409 and is unchanged.
+         *
+         *     Scope `scrape`.
+         */
+        post: operations["auditCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/monitors": {
         parameters: {
             query?: never;
@@ -721,8 +829,15 @@ export interface paths {
          *     Each check bills the same credits as the scrape that performed it: 1 credit for a plain fetch, more with
          *     `js_render`. Checks are billed to the API key that created the monitor, and that key must stay valid.
          *
-         *     `webhook_endpoint_id` must name an endpoint of this organization. Notifications go to it as
-         *     `monitor.changed` and `monitor.failed`, if those events are in its `events`.
+         *     `url` on a loopback, private, link-local or otherwise non-public address is refused with 400
+         *     `ERR::SECURITY::SSRF_BLOCKED`, as on `/v1/scrape`, and no monitor is created. A host name that resolves to
+         *     such an address passes here and is refused when a check runs.
+         *
+         *     `webhook_endpoint_id` must name an endpoint of this organization that is subscribed to `monitor.changed` or
+         *     `monitor.failed`; notifications go to it as those events. An endpoint subscribed to neither is a 400
+         *     `ERR::REQUEST::INVALID_PARAMETER`, and the detail says to add `monitor.changed` to its `events`. A
+         *     disabled endpoint is accepted and receives events once it is re-enabled. Deleting an endpoint sets
+         *     `webhook_endpoint_id` to null on the monitors that used it.
          *
          *     A site monitor (`scope: "site"`) needs `max_pages`. Each run discovers the site's pages from `robots.txt`,
          *     its sitemaps or the start page's links, fetches the changed ones and sends one `monitor.changed` digest for
@@ -735,6 +850,26 @@ export interface paths {
          *     of the API reference.
          */
         post: operations["monitorsCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/monitors/latest-changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the latest saved change per monitor
+         * @description Changed monitors visible to the calling key, ordered by the newest retained event. Accepts the monitors or read scope.
+         */
+        get: operations["monitorsListLatestChanges"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -770,7 +905,9 @@ export interface paths {
         /**
          * Change a monitor
          * @description Send only the fields to change: `name`, `selector`, `interval_seconds`, `webhook_endpoint_id`,
-         *     `confirm_checks`, `js_render` or `enabled`. Any other field is a 400.
+         *     `confirm_checks`, `js_render` or `enabled`. Any other field is a 400. `webhook_endpoint_id` follows the rule on
+         *     create: an endpoint subscribed to neither `monitor.changed` nor `monitor.failed` is a 400
+         *     `ERR::REQUEST::INVALID_PARAMETER`.
          *
          *     A disabled monitor stays disabled until you send `enabled: true`. That also clears `disabled_reason` and
          *     `last_error`, resets `consecutive_failures` to 0, and makes the next check due now. Re-enable only once the
@@ -828,6 +965,35 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/monitors/{monitorID}/changes/{eventID}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The monitor `id`. An id of another organization answers 404. */
+                monitorID: string;
+                /** @description The change `id` from `GET /v1/monitors/{monitorID}/changes`. A change of another monitor answers 404. */
+                eventID: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark a change reviewed
+         * @description Marks the change as seen. The state is shared by everyone in the organization. Idempotent: an already reviewed change keeps its original `reviewed_at`. Costs no credits. Scope `monitors`.
+         */
+        post: operations["monitorsReviewChange"];
+        /**
+         * Mark a change not reviewed
+         * @description Clears the reviewed state and returns `reviewed_at: null`. Idempotent. Costs no credits. Scope `monitors`.
+         */
+        delete: operations["monitorsUnreviewChange"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1279,7 +1445,13 @@ export interface paths {
          * Report whether one request worked
          * @description Records a thumbs up or down on one of your own requests, keyed by the request id every response
          *     carries. Agents should send one report per task, with `intent`, when a request failed or the result
-         *     was wrong. Nothing is charged for it, and it does not count toward credits.
+         *     was wrong. Nothing is charged for it.
+         *
+         *     A new `down` report on a request that charged credits refunds those credits, in whole credits
+         *     rounded down, to the organization's balance, within a daily cap per organization (UTC day):
+         *     25 credits and 10 reports by default. The response says how much was refunded
+         *     (`credits_refunded`) and whether a cap held a refund back (`refund_cap_reached`). A request is refunded once in total, whatever the source; a repeat, an
+         *     `up` rating, a limit-refused request and another project's request are never refunded.
          *
          *     Reports are kept with a copy of the request's log fields, so they outlive the request log. The
          *     console groups repeat failures by error code, engine and host.
@@ -1909,6 +2081,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform status
+         * @description Public and unauthenticated; no cookies are read. The state of each component, 90 days of daily uptime
+         *     and coverage, the external probes' last-seen times, and 90 days of incidents. Built once per replica
+         *     and refreshed when a probe reports or an incident changes (and at least every 30 seconds).
+         */
+        get: operations["platformStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/status/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform status stream
+         * @description Public Server-Sent Events. Sends `event: status` with the full body of `GET /v1/status` on connect and
+         *     again only when its content changes, and a `: ping` comment every 25 seconds. Capped per client IP
+         *     (default 10) and per replica (default 2000); beyond that the answer is 429.
+         */
+        get: operations["platformStatusStream"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/status/probes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report probe results
+         * @description For the external status probes only. No API key: the request is signed. Send `X-Probe-Id`,
+         *     `X-Probe-Timestamp` (unix seconds, within 300 s of now) and `X-Probe-Signature`, the hex
+         *     HMAC-SHA256 of `timestamp + "\n" + body` under the probe's secret. Any failure to authenticate is
+         *     the same 401. Replays are harmless: a result is stored once per check, probe and minute. Limited to
+         *     about 120 requests a minute per probe and per client IP.
+         */
+        post: operations["ingestStatusProbes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/healthz": {
         parameters: {
             query?: never;
@@ -2005,6 +2245,10 @@ export interface components {
             feedback_id: string;
             /** @description `true` when this request already had a report from this source. The earlier report is kept; nothing new is stored. */
             already_submitted: boolean;
+            /** @description Whole credits returned to the organization's balance for this report, as a `refund` entry in the credit history. `0` when none. On a repeat (`already_submitted: true`) this is what the original report refunded. A request is refunded at most once in total: a report from another source after a refunded one returns `0`. A refund is made only for a `down` rating on a request that charged at least one whole credit, within the daily caps (25 credits and 10 reports per organization per UTC day by default; the operator can change them). */
+            credits_refunded: number;
+            /** @description `true` when a refund was due but the daily credit or report cap held it back, in whole or in part. */
+            refund_cap_reached: boolean;
         };
         /**
          * @description RFC 7807 error body, served as `application/problem+json`. Switch on `code`;
@@ -2114,13 +2358,13 @@ export interface components {
              */
             url: string;
             /**
-             * @description HTTP method sent to the target (case-insensitive). POST, PUT, PATCH and DELETE can carry a `body`. Only GET results are cached. GET, HEAD and OPTIONS may be retried; other methods are never retried.
+             * @description HTTP method sent to the target (case-insensitive). POST, PUT, PATCH and DELETE can carry a `body`. Only GET results are cached. GET, HEAD and OPTIONS may be retried on transient failure. Other methods are retried on another exit only when the failure happened before anything was sent (no exit available, proxy refused the connection or credentials), never after.
              * @default GET
              * @enum {string}
              */
             method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
             /**
-             * @description Run the page's JavaScript before capture (3 credits on datacenter or your own proxy; 25 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies.
+             * @description Run the page's JavaScript before capture (1 credit on datacenter or your own proxy; 10 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies.
              * @default false
              */
             js_render?: boolean;
@@ -2942,7 +3186,7 @@ export interface components {
          *     `response_format` (`html` by default, `markdown` or `text`). A field is either honoured on a batch item
          *     or refused at submission, never accepted and skipped. Refused with 400 INVALID_PARAMETER, naming every offending
          *     field, with nothing queued or charged: `actions`, `scroll_pages`, `sections` (when true), `screenshot` and its options, `network_capture`, `extract`,
-         *     `extract_preset`, `ai_extract`, `autoparse`, `links`, `session_id`, `body`, `cache`/`cache_ttl`, `original_status`,
+         *     `extract_preset`, `ai_extract`, `autoparse`, `links`, `session_id`, `body`, `headers`, `cache`/`cache_ttl`, `original_status`,
          *     `allowed_status_codes`, `parse_pdf=true`, `mode=auto`, `response_format=pdf`, `response_format=json` when sent (the JSON envelope is /v1/scrape only), `solve_captcha`, and a non-GET `method` with
          *     `js_render` or `stealth`. A value that asks for nothing (`screenshot: false`, an empty list) is accepted. A
          *     refusal caused by a project default says so in `detail`. Use /v1/scrape for those fields.
@@ -3023,6 +3267,10 @@ export interface components {
             extract_preset?: components["schemas"]["ScrapeRequest"]["extract_preset"];
             /** @description Refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); use /v1/scrape. */
             ai_extract?: components["schemas"]["ScrapeRequest"]["ai_extract"];
+            /** @description Refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); use /v1/scrape. A null is not sent. */
+            body?: components["schemas"]["ScrapeRequest"]["body"];
+            /** @description Refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); `headers` is not a field, use `custom_headers`. A null is not sent. */
+            headers?: unknown;
             /** @description Honoured on `markdown` and `text` items. Unset means off. Falls back to the project default when unset. */
             main_content_only?: components["schemas"]["ScrapeRequest"]["main_content_only"];
             /** @description Honoured on `markdown` and `text` items. */
@@ -4109,6 +4357,102 @@ export interface components {
              */
             last_seen_ms: number;
         };
+        PlatformStatus: {
+            /**
+             * @description The worst known component status; `unknown` when every component is unknown.
+             * @enum {string}
+             */
+            status: "operational" | "degraded" | "outage" | "unknown";
+            /** Format: date-time */
+            updated_at: string;
+            components: {
+                /** @enum {string} */
+                id: "api" | "mcp";
+                name: string;
+                /**
+                 * @description From the last 3 minutes that have data: all down is `outage`, any down or degraded minute is
+                 *     `degraded`, else `operational`. No data for 5 minutes is `unknown`. An unresolved incident raises it: to
+                 *     `degraded` for a minor one, to `outage` for a major or critical one (also from `unknown`).
+                 * @enum {string}
+                 */
+                status: "operational" | "degraded" | "outage" | "unknown";
+                /**
+                 * @description Percent of measured minutes that were not down (degraded counts as up), to 3 decimals. Null
+                 *     when nothing was measured. Minutes without data are not counted.
+                 */
+                uptime_90d: number | null;
+                /** @description Percent of minutes measured, counted from the first day with data. */
+                coverage_90d: number | null;
+                /** Format: date-time */
+                last_checked_at: string | null;
+                checks: {
+                    /** @enum {string} */
+                    id: "readyz" | "scrape" | "batch" | "browser" | "mcp";
+                    name: string;
+                    /** @enum {string} */
+                    status: "operational" | "degraded" | "outage" | "unknown";
+                }[];
+                /** @description Exactly 90 UTC days, oldest first. */
+                days: {
+                    /** Format: date */
+                    date: string;
+                    /** @description (measured - down) / measured, in percent. Null when nothing was measured. */
+                    uptime: number | null;
+                    /** @description Measured minutes over the minutes of the day (today, over the minutes elapsed). */
+                    coverage: number | null;
+                    down_minutes: number;
+                    degraded_minutes: number;
+                }[];
+            }[];
+            /** @description The external probes. Ids only. */
+            probes: {
+                id: string;
+                /** Format: date-time */
+                last_seen_at: string | null;
+            }[];
+            /** @description Open incidents and those started in the last 90 days, newest first. */
+            incidents: {
+                /** Format: uuid */
+                id: string;
+                title: string;
+                /** @enum {string} */
+                impact: "minor" | "major" | "critical";
+                /** @enum {string} */
+                state: "investigating" | "identified" | "monitoring" | "resolved";
+                /**
+                 * @description `auto` incidents are opened and resolved from the check data.
+                 * @enum {string}
+                 */
+                source: "auto" | "manual";
+                components: string[];
+                /** Format: date-time */
+                started_at: string;
+                /** Format: date-time */
+                resolved_at: string | null;
+                /** @description Newest first. */
+                updates: {
+                    /** @enum {string} */
+                    state: "investigating" | "identified" | "monitoring" | "resolved";
+                    body: string;
+                    /** Format: date-time */
+                    created_at: string;
+                }[];
+            }[];
+        };
+        StatusProbeBatch: {
+            results: {
+                /** @enum {string} */
+                check: "readyz" | "scrape" | "batch" | "browser" | "mcp";
+                /**
+                 * Format: date-time
+                 * @description Truncated to the minute. At most 2 minutes ahead. A pass older than 7 days and a failure older than 24 hours are skipped (counted as `expired`).
+                 */
+                checked_at: string;
+                ok: boolean;
+                latency_ms: number;
+                code: string;
+            }[];
+        };
         HealthLive: {
             /**
              * @description Always `ok`.
@@ -4681,7 +5025,7 @@ export interface components {
          * @description Events an endpoint can subscribe to. `ping` is always delivered and is not listed.
          * @enum {string}
          */
-        WebhookEvent: "batch.completed" | "batch.failed" | "monitor.changed" | "monitor.failed" | "crawl.started" | "crawl.page" | "crawl.completed" | "crawl.failed";
+        WebhookEvent: "batch.completed" | "batch.failed" | "monitor.changed" | "monitor.failed" | "crawl.started" | "crawl.page" | "crawl.completed" | "crawl.failed" | "audit.completed" | "audit.failed";
         /**
          * @description Body shape. `json` is the signed JSON document. `slack` posts `{"text": summary}` and `discord` posts
          *     `{"content": summary}` (at most 2,000 characters) for incoming-webhook URLs. Signature headers are sent in
@@ -4815,6 +5159,10 @@ export interface components {
             last_error: string | null;
             /** Format: date-time */
             last_checked_at: string | null;
+            /** @description ID of the newest retained confirmed change, or null when none is available. Pass it as event_id to the monitor history endpoint. */
+            latest_event_id: string | null;
+            /** @description Whether the current target has a stored comparison baseline. For a site, this includes previously tracked pages marked removed. */
+            has_baseline: boolean;
             /** Format: date-time */
             last_changed_at: string | null;
             /** Format: date-time */
@@ -4976,18 +5324,19 @@ export interface components {
         /** @description The `/v1/scrape` fields a crawl passes to every page. Any other field is a 400 naming it. */
         CrawlScrapeOptions: {
             /**
+             * @description `json` returns the JSON envelope; `content` stays markdown inside it. `pdf` and any other value are a 400.
              * @default markdown
              * @enum {string}
              */
             response_format?: "markdown" | "html" | "text" | "json";
             main_content_only?: boolean;
             /**
-             * @description Return each `done` page's links as `links`, absolute URLs.
+             * @description Add `links` to every `done` page, the page's links as absolute URLs.
              * @default false
              */
             links?: boolean;
             /**
-             * @description Render each page in a browser. Each page costs 3 credits instead of 1.
+             * @description Render each page in a browser. Each page costs 1 credit, the same as without rendering.
              * @default false
              */
             js_render?: boolean;
@@ -4995,7 +5344,7 @@ export interface components {
             mode?: string;
             /** @description Same as `wait_for` on `/v1/scrape`. */
             wait_for?: string;
-            /** @description Sent as `wait_for_timeout` on `/v1/scrape`, so it limits the `wait_for` wait. It is not a limit on the whole fetch. */
+            /** @description Sent as `wait_for_timeout` on `/v1/scrape`, so it limits the `wait_for` wait. It is not a limit on the whole fetch. Refused with `400` without `wait_for` or above 120000. */
             timeout?: number;
         };
         /** @description Body of POST /v1/crawl. Unknown fields are a 400. */
@@ -5017,7 +5366,7 @@ export interface components {
             /** @description Path patterns that drop a page, even when it matches `include_paths`. */
             exclude_paths?: string[];
             /**
-             * @description Also crawl subdomains of the start host.
+             * @description Also crawl subdomains of the start host. `www.<host>` and `<host>` are always the same site.
              * @default false
              */
             allow_subdomains?: boolean;
@@ -5134,20 +5483,27 @@ export interface components {
             target_status?: number | null;
             /** @description Credits this page cost. */
             credits?: number;
-            /** @description The page in the crawl's `response_format`. Present only on `done` pages, and only for 72 hours. */
+            /** @description The page in the crawl's `response_format`. Present only on `done` pages, and only for 72 hours. Capped at 1 MiB; see `metadata.content_truncated`. */
             content?: string;
-            /** @description Absolute URLs found on the page. Present on `done` pages of a crawl started with `scrape_options.links`. */
+            /** @description The page's links as absolute URLs. Present on `done` pages when the crawl set `scrape_options.links`. */
             links?: string[];
-            /** @description Page metadata. `content_truncated` is `true` when the content was capped at 1 MiB. */
+            /** @description Page metadata. `title` and `description` are always read for `done` and `duplicate` pages. A key is omitted when the page has none. `content_truncated` is `true` when `content` was cut at 1 MiB. */
             metadata?: {
-                /** @description The page's title. */
+                /** @description The page's `<title>`, else its OpenGraph or Twitter title. */
                 title?: string;
-                /** @description The page's description. */
+                /** @description The page's meta description, else its OpenGraph or Twitter description. */
                 description?: string;
-                /** @description The page's language, as in its `lang` attribute. */
+                /** @description The page's `lang`. */
                 lang?: string;
-                /** @description The page's canonical URL. */
+                /**
+                 * Format: uri
+                 * @description The page's canonical URL.
+                 */
                 canonical?: string;
+                /** Format: uri */
+                final_url?: string;
+                engine?: string;
+                warnings?: string[];
                 content_truncated?: boolean;
             } & {
                 [key: string]: unknown;
@@ -5162,6 +5518,47 @@ export interface components {
         };
         MonitorList: {
             data: components["schemas"]["Monitor"][];
+            limits: components["schemas"]["MonitorLimits"];
+        };
+        /** @description What the calling organization's plan allows for monitors. Use it to offer only the intervals the plan accepts. */
+        MonitorLimits: {
+            /**
+             * @description The plan whose limits apply. An organization with no subscription is `free`; a paid plan not listed takes the `pro` limits.
+             * @example free
+             */
+            plan: string;
+            /**
+             * @description The shortest `interval_seconds` this plan accepts.
+             * @example 86400
+             */
+            min_interval_seconds: number;
+            /**
+             * @description The longest `interval_seconds` any plan accepts (30 days).
+             * @example 2592000
+             */
+            max_interval_seconds: number;
+            /**
+             * @description The most monitors the organization may have.
+             * @example 5
+             */
+            max_monitors: number;
+            /**
+             * @description The most pages a site monitor may track on this plan.
+             * @example 25
+             */
+            max_pages: number;
+            /**
+             * @description The shortest `interval_seconds` each public plan accepts, keyed by plan code (`free`, `starter`, `pro`, `enterprise`).
+             * @example {
+             *       "free": 86400,
+             *       "starter": 3600,
+             *       "pro": 300,
+             *       "enterprise": 60
+             *     }
+             */
+            plan_min_interval_seconds: {
+                [key: string]: number;
+            };
         };
         /** @description Result of POST /v1/monitors/{monitorID}/check. */
         MonitorCheckResult: {
@@ -5238,10 +5635,26 @@ export interface components {
              * @description When the `monitor.changed` delivery was queued. Null when the monitor had no enabled endpoint subscribed to it.
              */
             notified_at: string | null;
+            /**
+             * Format: date-time
+             * @description When the change was marked reviewed, or null. Shared by the whole organization. See `POST /v1/monitors/{monitorID}/changes/{eventID}/review`.
+             */
+            reviewed_at: string | null;
+        };
+        MonitorReview: {
+            monitor_id: string;
+            event_id: string;
+            /**
+             * Format: date-time
+             * @description When the change was marked reviewed, or null after it was cleared.
+             */
+            reviewed_at: string | null;
         };
         MonitorChangeList: {
             /** @description Newest first. */
             data: components["schemas"]["MonitorChange"][];
+            /** @description Pass as cursor to read older changes. Omitted on the last page. */
+            next_cursor?: string;
         };
         /** @description The `data` of a `monitor.changed` delivery, sent inside the usual `{id, type, created, data}` envelope. A page monitor sends the page variant. A site monitor sends one site variant per run that found a change, never one per page. */
         MonitorChangedEvent: components["schemas"]["MonitorChangedPageEvent"] | components["schemas"]["MonitorChangedSiteEvent"];
@@ -5266,6 +5679,13 @@ export interface components {
             removed: string[];
             /** @example /v1/monitors/0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70/changes */
             changes_url: string;
+            /** @description API path selecting this confirmed event. */
+            change_url?: string;
+            /**
+             * Format: uri
+             * @description Dashboard link to this saved event in its owning workspace. Present when the dashboard origin is configured.
+             */
+            review_url?: string;
         };
         /** @description The `data` of a page `monitor.changed` delivery. */
         MonitorChangedPageEvent: {
@@ -5276,10 +5696,17 @@ export interface components {
             detected_at: string;
             previous_hash: string | null;
             new_hash: string;
-            /** @description The first 4,000 characters of the change's diff. The full diff is in `changes_url`. */
+            /** @description The first 4,000 characters of the change's diff. Use `change_url` for the full saved diff. */
             diff: string;
             /** @example /v1/monitors/0190f5c4-2b7a-7e10-8d3f-6a1c9e4b2d70/changes */
             changes_url: string;
+            /** @description API path selecting this confirmed event. */
+            change_url?: string;
+            /**
+             * Format: uri
+             * @description Dashboard link to this saved event in its owning workspace. Present when the dashboard origin is configured.
+             */
+            review_url?: string;
         };
         /** @description The `data` of a `monitor.failed` delivery. Sent when a monitor is disabled after repeated failed checks. */
         MonitorFailedEvent: {
@@ -5290,6 +5717,312 @@ export interface components {
             reason: string;
             /** Format: date-time */
             failed_at: string;
+        };
+        /** @description What you were told about the business. */
+        AuditDeclared: {
+            /** @description The legal name the business gave. Compared with the names on the site. */
+            legal_name?: string;
+            /** @description What the business said it sells. A restricted-category hit that contradicts it is raised to `high`. */
+            category?: string;
+            country?: string;
+            products?: string[];
+        };
+        /** @description Body of POST /v1/audit. Unknown fields are a 400. */
+        AuditCreate: {
+            /**
+             * Format: uri
+             * @description The site to audit, `http` or `https`. Private and internal addresses are refused.
+             */
+            url: string;
+            /**
+             * @description `compliance` vets a merchant or seller, `brand` reviews the site and brand, `full` runs both.
+             * @default full
+             * @enum {string}
+             */
+            preset?: "compliance" | "brand" | "full";
+            /**
+             * @description `IN` requires refund, terms, privacy, contact, shipping and pricing pages. `global` requires refund, terms, privacy and contact. Case-insensitive. Ignored by `brand`, which requires no pages.
+             * @default global
+             * @enum {string}
+             */
+            region?: "IN" | "global";
+            declared?: components["schemas"]["AuditDeclared"];
+            /** @description Profile URLs to read. Omit to use the profiles the site links to (at most 5). */
+            socials?: string[];
+            /**
+             * @description The most site pages to fetch.
+             * @default 15
+             */
+            max_pages?: number;
+            /**
+             * @description Capture a screenshot of each page read. Opt-in. Screenshots are removed from the stored report after 72 hours.
+             * @default false
+             */
+            screenshots?: boolean;
+            /**
+             * @description Recent posts to read per social profile. `0` reads none.
+             * @default 10
+             */
+            posts_limit?: number;
+            /**
+             * @description Return the text of each found policy page in `pages[].content`, up to 100,000 characters per page. No extra fetches and no extra credits.
+             * @default false
+             */
+            include_content?: boolean;
+        };
+        AuditCreated: {
+            /**
+             * Format: uuid
+             * @description Use it in every `/v1/audit/{auditID}` path.
+             */
+            id: string;
+            /** @example queued */
+            status: string;
+            /** @description Path to poll, `/v1/audit/{id}`. */
+            status_url: string;
+            /** @description The most pages the audit may fetch times 3. An upper bound, not a charge. Screenshots are not priced into it. */
+            estimate_credits: number;
+        };
+        /** @enum {string} */
+        AuditStatus: "queued" | "running" | "completed" | "failed" | "cancelled";
+        AuditError: {
+            /** @description `OUT_OF_CREDITS`, `KEY_UNUSABLE`, `AUDIT_TIMEOUT` or `AUDIT_FAILED`. */
+            code: string;
+            message: string;
+        };
+        /** @description The audit, identical in shape across get, list and cancel. `report` is null except on a completed audit fetched by id. */
+        Audit: {
+            /** Format: uuid */
+            id: string;
+            status: components["schemas"]["AuditStatus"];
+            /** Format: uri */
+            url: string;
+            preset: string;
+            region: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            started_at?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            /** @description Credits spent on fetched pages so far. */
+            credits: number;
+            error?: components["schemas"]["AuditError"] | null;
+            report?: components["schemas"]["AuditReport"] | null;
+        };
+        AuditList: {
+            data: components["schemas"]["Audit"][];
+            next_cursor?: string | null;
+        };
+        /** @description The audit result. It has no verdict and no score. */
+        AuditReport: {
+            /** Format: uuid */
+            id: string;
+            status: string;
+            /** Format: uri */
+            url: string;
+            preset: string;
+            region: string;
+            credits: number;
+            /** @description Changes whenever a check or keyword list changes. */
+            ruleset_version: string;
+            summary: components["schemas"]["AuditSummary"];
+            findings: components["schemas"]["AuditFinding"][];
+            /** @description Each required page and whether it was found. Empty for the `brand` preset. */
+            pages: components["schemas"]["AuditPageResult"][];
+            business: components["schemas"]["AuditBusiness"];
+            domain: components["schemas"]["AuditDomain"];
+            socials: components["schemas"]["AuditSocial"][];
+            /** @description What could not be checked. A source listed here is not clean; it was not read. */
+            coverage: components["schemas"]["AuditCoverage"][];
+            /** @description One per page when `screenshots` was set. Removed 72 hours after the audit completes. */
+            screenshots: components["schemas"]["AuditScreenshot"][];
+            /** @description Compared with the last completed audit of the same site. Null when there is none. */
+            changes: components["schemas"]["AuditChanges"] | null;
+        };
+        AuditSummary: {
+            high: number;
+            medium: number;
+            low: number;
+            info: number;
+        };
+        AuditEvidence: {
+            /** Format: uri */
+            url: string;
+            /** @description The text that triggered the finding. Absent when the finding is about a missing thing. */
+            quote?: string;
+            /** Format: date-time */
+            fetched_at: string;
+        };
+        AuditFinding: {
+            /** @description A stable code, for example `POLICY_REFUND_MISSING`. See the audit guide for the full list. */
+            code: string;
+            /** @enum {string} */
+            category: "compliance" | "brand";
+            /** @enum {string} */
+            severity: "high" | "medium" | "low" | "info";
+            title: string;
+            detail: string;
+            evidence: components["schemas"]["AuditEvidence"][];
+        };
+        AuditPageResult: {
+            /** @description `refund`, `terms`, `privacy`, `contact`, `shipping` or `pricing`. */
+            type: string;
+            /** @enum {string} */
+            status: "found" | "missing" | "error";
+            /** Format: uri */
+            url?: string;
+            http_status?: number;
+            facts?: components["schemas"]["AuditPageFacts"];
+            /** @description The main text of the page, without menu, footer or pop-ups. Only on found pages, and only when `include_content` was set. */
+            content?: string;
+            /** @description Present and `true` when `content` was cut at 100,000 characters. */
+            content_truncated?: boolean;
+        };
+        /**
+         * @description Values read from the main text of a found page (not its menu, footer or pop-ups). A yes/no field is `false` only when the page is long enough (150 words) to say so; otherwise it is left out. A field is left out when the page does not state it, so a missing field never means zero or false.
+         *     `quotes` maps a field name to the sentence it was read from.
+         */
+        AuditPageFacts: {
+            /** @description The date the page says it was last updated or took effect, as `YYYY-MM-DD` (`YYYY-MM` when it gives no day). Left out when a numeric date could be day-first or month-first, unless the site is Indian, where day-first is read. */
+            last_updated?: string;
+            word_count?: number;
+            /** @description `en` or `hi`. */
+            language?: string;
+            /** @description `true` when no policy text was found on the page (for example a menu, a product list or a page drawn by script); only `word_count` is returned then. */
+            thin?: boolean;
+            /** @description Refund pages. Days in which a return or refund can be asked for. A replacement-only window is `replacement_window_days`. */
+            refund_window_days?: number;
+            /** @description Refund pages. Days in which a replacement or exchange can be asked for. */
+            replacement_window_days?: number;
+            /** @description Refund pages. `false` when the page says there are no refunds; `true` when it gives a refund window. */
+            refunds_offered?: boolean;
+            /** @description Refund pages. */
+            cancellation_mentioned?: boolean;
+            /**
+             * @description Refund pages. Only when the page says so clearly.
+             * @enum {string}
+             */
+            return_shipping_paid_by?: "customer" | "merchant";
+            /** @description Shipping pages. */
+            delivery_days?: {
+                min?: number;
+                max?: number;
+            };
+            /** @description Shipping pages. Places the page says it ships to, such as `India`, `international` or `worldwide`. */
+            ships_to?: string[];
+            /** @description Shipping pages. */
+            shipping_charges_mentioned?: boolean;
+            /** @description Terms pages. */
+            governing_law?: string;
+            /** @description Terms pages. The place of the courts. */
+            jurisdiction?: string;
+            /** @description Terms pages. A company name ending in Pvt Ltd, Private Limited, LLC, Inc, Ltd or LLP. */
+            legal_name?: string;
+            /** @description Privacy pages. The officer's name. */
+            grievance_officer?: string;
+            /** @description Privacy pages. The grievance, nodal or data-protection email. */
+            grievance_email?: string;
+            /** @description Privacy pages. */
+            data_sharing_mentioned?: boolean;
+            /** @description Privacy pages. */
+            cookies_mentioned?: boolean;
+            /** @description Privacy pages. */
+            contact_email?: string;
+            emails?: string[];
+            phones?: string[];
+            quotes?: {
+                [key: string]: string;
+            };
+        };
+        AuditObserved: {
+            names: string[];
+            emails: string[];
+            phones: string[];
+            addresses: string[];
+            currencies: string[];
+            social_links: string[];
+        };
+        AuditBusiness: {
+            declared: components["schemas"]["AuditDeclared"] | null;
+            observed: components["schemas"]["AuditObserved"];
+            /** @enum {string} */
+            name_match: "match" | "partial" | "mismatch" | "unknown";
+        };
+        AuditDomain: {
+            https: boolean;
+            tls_issuer?: string;
+            tls_expires?: string;
+            /** @description Registration date from RDAP. */
+            registered?: string;
+            age_days?: number;
+            redirects: string[];
+        };
+        AuditPost: {
+            id: string;
+            /** @description Permalink. */
+            url: string;
+            /** @description RFC 3339. Empty when unknown. */
+            created_at: string;
+            text: string;
+            /** @description Null when the platform did not show it. */
+            reactions: number | null;
+            comments: number | null;
+            shares: number | null;
+            media: string[];
+            /** @enum {string} */
+            type: "text" | "image" | "video" | "article" | "link";
+            author?: string;
+        };
+        /** @description What a company page states about itself (LinkedIn). */
+        AuditCompany: {
+            name?: string;
+            website?: string;
+            industry?: string;
+            size?: string;
+            headquarters?: string;
+            description?: string;
+            followers?: number | null;
+        };
+        AuditSocial: {
+            /** Format: uri */
+            url: string;
+            /** @description For example `linkedin`, `facebook`, `instagram`, `reddit`, `x` or `other`. */
+            platform: string;
+            /**
+             * @description `mismatch` means the profile read was not the page of the audited business.
+             * @enum {string}
+             */
+            status: "ok" | "not_found" | "blocked" | "unsupported" | "mismatch";
+            /** @description The profile links to the audited site. */
+            links_back: boolean;
+            posts: components["schemas"]["AuditPost"][];
+            /** @description RFC 3339. Empty when unknown. */
+            last_post_at: string;
+            posts_last_30d: number | null;
+            company?: components["schemas"]["AuditCompany"];
+        };
+        AuditCoverage: {
+            /** @description A URL, or `tls` or `rdap`. */
+            source: string;
+            /** @description For example `blocked`, `unavailable`, `skipped` or `unsupported`. */
+            status: string;
+            reason: string;
+        };
+        AuditScreenshot: {
+            /** Format: uri */
+            url: string;
+            format: string;
+            /** @description The image, base64. */
+            data: string;
+        };
+        AuditChanges: {
+            /** Format: uuid */
+            previous_id: string;
+            /** @description Finding codes present now and not in the previous audit. */
+            new: string[];
+            /** @description Finding codes in the previous audit and not present now. */
+            resolved: string[];
         };
     };
     responses: {
@@ -5495,9 +6228,9 @@ export interface operations {
             query: {
                 /** @description Target URL; required, must be http or https with a host. A private or reserved address fails with 400 ERR::SECURITY::SSRF_BLOCKED at 0 credits. */
                 url: string;
-                /** @description HTTP method sent to the target (case-insensitive). There is no request-body parameter, so non-GET methods are sent without a body; only GET/HEAD/OPTIONS are retried on transient failure and only GET results are cached. */
+                /** @description HTTP method sent to the target (case-insensitive). There is no request-body parameter, so non-GET methods are sent without a body; GET/HEAD/OPTIONS are retried on transient failure. Other methods are retried on another exit only when the failure happened before anything was sent, and only GET results are cached. */
                 method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS";
-                /** @description Run the page's JavaScript before capture (3 credits on datacenter or your own proxy; 25 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies. Accepts true/false/1/0; a bare `?js_render` means true. */
+                /** @description Run the page's JavaScript before capture (1 credit on datacenter or your own proxy; 10 on managed residential exits, coming soon). Required by every browser-only flag unless stealth or mode=auto is set; cannot be combined with mode=auto. If omitted, the project's stored default applies. Accepts true/false/1/0; a bare `?js_render` means true. */
                 js_render?: boolean;
                 /** @description Coming soon. Render with full-browser rendering hardened against bot detection, flat 25 credits at any proxy tier; wins over js_render when both are set. Cannot be combined with mode=auto; returns 503 ERR::ENGINE::UNAVAILABLE where it is not available. If omitted, the project's stored default applies. Accepts true/false/1/0; a bare `?stealth` means true. */
                 stealth?: boolean;
@@ -5637,9 +6370,9 @@ export interface operations {
                     "Concurrency-Remaining"?: number;
                     /** @description Result-cache outcome. */
                     "Cache-State"?: "hit" | "miss" | "bypass";
-                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (3 credits): blocked by challenge page (Cloudflare …)`). */
+                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
                     "X-Warning"?: string;
-                    /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. */
+                    /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. When less than 10% of the monthly credit allowance is left, a note says so, on scrape, brand, job search, batch submit/append/retry, map, crawl and monitor responses (not sent to partner workspaces). */
                     "X-Note"?: string;
                     [name: string]: unknown;
                 };
@@ -5711,9 +6444,9 @@ export interface operations {
                     "Concurrency-Remaining"?: number;
                     /** @description Result-cache outcome. */
                     "Cache-State"?: "hit" | "miss" | "bypass";
-                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (3 credits): blocked by challenge page (Cloudflare …)`). */
+                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
                     "X-Warning"?: string;
-                    /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. */
+                    /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. When less than 10% of the monthly credit allowance is left, a note says so, on scrape, brand, job search, batch submit/append/retry, map, crawl and monitor responses (not sent to partner workspaces). */
                     "X-Note"?: string;
                     [name: string]: unknown;
                 };
@@ -6528,6 +7261,126 @@ export interface operations {
             500: components["responses"]["ServerError"];
         };
     };
+    auditList: {
+        parameters: {
+            query?: {
+                /** @description Audits to return. Default 20, at most 100. */
+                limit?: number;
+                /** @description The `next_cursor` of the previous page. Opaque. */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of audits. `report` is null on every item. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    auditCreate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditCreate"];
+            };
+        };
+        responses: {
+            /** @description Accepted. The audit is `queued`. */
+            202: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCreated"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            402: components["responses"]["PaymentRequired"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["RateLimited"];
+            500: components["responses"]["ServerError"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    auditGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The audit `id`, as returned by POST /v1/audit. An unknown id and another organization's id both answer 404. */
+                auditID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audit. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Audit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    auditCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The audit `id`, as returned by POST /v1/audit. An unknown id and another organization's id both answer 404. */
+                auditID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The audit, `cancelled`. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Audit"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            500: components["responses"]["ServerError"];
+        };
+    };
     monitorsList: {
         parameters: {
             query?: never;
@@ -6589,6 +7442,45 @@ export interface operations {
                 };
             };
             409: components["responses"]["Conflict"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    monitorsListLatestChanges: {
+        parameters: {
+            query?: {
+                /** @description `false` keeps only monitors whose latest change is not reviewed, `true` only reviewed ones. Omit for all. Any other value is a 400. */
+                reviewed?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One reference per changed monitor with retained evidence. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        data: {
+                            monitor_id: string;
+                            event_id: string;
+                            /** Format: date-time */
+                            detected_at: string;
+                            /**
+                             * Format: date-time
+                             * @description When the latest change was marked reviewed, or null.
+                             */
+                            reviewed_at: string | null;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             500: components["responses"]["ServerError"];
         };
     };
@@ -6710,6 +7602,10 @@ export interface operations {
     monitorsChanges: {
         parameters: {
             query?: {
+                /** @description Opaque next_cursor from the previous history page. Use without event_id. */
+                cursor?: string;
+                /** @description Return only this confirmed change, by ULID or UUID. An unknown event or an event belonging to another monitor returns an empty list. */
+                event_id?: string;
                 /** @description Changes to return. Defaults to 20; out of range (1 to 100) is a 400, not clamped. */
                 limit?: number;
             };
@@ -6730,6 +7626,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MonitorChangeList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    monitorsReviewChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The monitor `id`. An id of another organization answers 404. */
+                monitorID: string;
+                /** @description The change `id` from `GET /v1/monitors/{monitorID}/changes`. A change of another monitor answers 404. */
+                eventID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change's review state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorReview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            500: components["responses"]["ServerError"];
+        };
+    };
+    monitorsUnreviewChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The monitor `id`. An id of another organization answers 404. */
+                monitorID: string;
+                /** @description The change `id` from `GET /v1/monitors/{monitorID}/changes`. A change of another monitor answers 404. */
+                eventID: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The change's review state. */
+            200: {
+                headers: {
+                    "X-Request-Id": components["headers"]["X-Request-Id"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorReview"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7085,6 +8043,15 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            /** @description Rate limited (`ERR::LIMIT::RATE_LIMITED`), or every concurrent browser session of the organization is in use (`ERR::LIMIT::CONCURRENCY_EXCEEDED`, with `retry_after_seconds` and `Retry-After`). The concurrency check only reads the count: it holds and charges nothing, and `GET /v1/browser` remains the authoritative check. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -8143,6 +9110,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             500: components["responses"]["ServerError"];
+        };
+    };
+    platformStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The current status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformStatus"];
+                };
+            };
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    platformStatusStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description An event stream. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    ingestStatusProbes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StatusProbeBatch"];
+            };
+        };
+        responses: {
+            /**
+             * @description Stored. `expired` counts results too old to accept; `invalid` counts rows that broke the rules
+             *     (unknown check, missing or out-of-range field, a time too far ahead). Both are skipped, never the batch.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        received: number;
+                        stored: number;
+                        expired: number;
+                        invalid: number;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            429: components["responses"]["RateLimited"];
         };
     };
     healthLive: {
