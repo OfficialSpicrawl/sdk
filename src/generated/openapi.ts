@@ -724,8 +724,8 @@ export interface paths {
          *     hit that contradicts `declared.category` is raised to `high`.
          *
          *     Each page that is fetched is billed as the scrape it is. There is no audit fee on top. Nothing is charged
-         *     at submission. `estimate_credits` is the most pages the audit may fetch times 3, an upper bound; screenshots
-         *     are not priced into it. An audit that fails or is cancelled is charged only for the pages it already fetched.
+         *     at submission. `estimate_credits` is the most pages the audit may fetch times 3, or times 8 with
+         *     `screenshots`: an upper bound. An audit that fails or is cancelled is charged only for the pages it already fetched.
          *
          *     An organization may have as many running audits as it may have running crawls (2 by default; a third is
          *     refused with 409). Audits need the plan to include crawl.
@@ -5780,7 +5780,7 @@ export interface components {
             status: string;
             /** @description Path to poll, `/v1/audit/{id}`. */
             status_url: string;
-            /** @description The most pages the audit may fetch times 3. An upper bound, not a charge. Screenshots are not priced into it. */
+            /** @description The most pages the audit may fetch times 3, or times 8 with `screenshots`. An upper bound, not a charge. */
             estimate_credits: number;
         };
         /** @enum {string} */
