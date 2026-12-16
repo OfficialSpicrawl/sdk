@@ -39,6 +39,11 @@ export {
   TERMINAL_CRAWL_STATUSES,
   type CrawlWaitOptions,
 } from "./resources/crawl.js";
+export {
+  TERMINAL_AUDIT_STATUSES,
+  type AuditWaitOptions,
+} from "./resources/audit.js";
+export type { Audit as AuditResource } from "./resources/audit.js";
 export type { Crawl as CrawlResource } from "./resources/crawl.js";
 export type { Batch } from "./resources/batch.js";
 export type { Sessions } from "./resources/sessions.js";

@@ -57,6 +57,7 @@ It prints the page as Markdown, then the target site's status, the engine that r
 - **Screenshots and PDFs** of a full page or a single element.
 - **Batch jobs of up to 10,000 URLs per call** (100,000 per open job), with results streamed as JSON Lines.
 - **Map and crawl** a whole site: list its URLs, or crawl it and read every page as Markdown, HTML, text or JSON, with each page's title, description, language and canonical URL (`metadata`) and, when asked for, its links (`scrape_options.links`).
+- **Site audit:** audit a website and its social profiles in the background and read a report of findings, each with evidence. There is no verdict and no score.
 - **Sessions** that keep cookies and storage across scrapes, and **your own proxy** (HTTP, HTTPS, SOCKS5) on any request.
 - **Partner accounts:** provision a workspace, API key, shared balance and tiers for each of your own users.
 - **Brand assets** (logos, colors, fonts, links) from one rendered page load, **webhooks** with signed deliveries, and **monitors** that watch a page or a whole site for changes.
@@ -230,6 +231,35 @@ for await (const page of spicrawl.crawl.pages(started.id, { status: "done" })) {
 - `crawl.get(id)` returns the status (`running`, `completed`, `cancelled` or `failed`), per-status `counts` and `credits_used`. `crawl.cancel(id)` stops a running crawl. `crawl.list()` returns your 20 most recent crawls.
 - `crawl.pages(id, { status, cursor, limit })` returns a `PagePromise`: `await` it for one page, or `for await` it to follow `next_cursor`. Pages can be read while the crawl runs. `content` is set on `done` pages only.
 - `crawl.waitForCompletion()` polls until the crawl finishes and throws `APITimeoutError` after `timeoutMs`.
+
+## Audit a website
+
+`audit` reads a site's pages, looks for its policy and contact pages, checks the domain and reads its social profiles. It runs in the background, takes a few minutes and stops by itself after 5 minutes. Each page fetched is billed as the scrape it is; there is no audit fee, and `estimate_credits` is an upper bound.
+
+```ts
+const started = await spicrawl.audit.start({
+  url: "https://shop.example.com",
+  preset: "compliance", // "compliance", "brand" or "full" (default)
+  region: "IN",         // "IN" or "global" (default)
+  max_pages: 15,
+});
+const done = await spicrawl.audit.waitForCompletion(started.id, { pollIntervalMs: 5000 });
+
+if (done.status === "completed") {
+  const report = done.report!;
+  console.log(report.summary); // a count per severity: high, medium, low, info
+  for (const f of report.findings) console.log(f.severity, f.code, f.title, f.evidence[0]?.url);
+  for (const c of report.coverage) console.log("not checked:", c.source, c.status, c.reason);
+}
+
+for await (const a of spicrawl.audit.list({ limit: 50 })) console.log(a.id, a.status); // follows next_cursor
+```
+
+- `audit.start()` answers 202 and charges nothing up front. At most 2 audits run at once (the same limit as crawls); a third throws `ConflictError` (409). It is never retried once it may have reached the server.
+- `audit.get(id)` returns the status (`queued`, `running`, `completed`, `failed` or `cancelled`). `report` is set only on a `completed` audit fetched by id. `audit.cancel(id)` stops a running audit; a finished one throws `ConflictError`.
+- `audit.list({ limit, cursor })` returns a `PagePromise`: `await` it for one page, or `for await` it to follow `next_cursor`. Items carry no report.
+- The report has no verdict and no score. `coverage` lists what could not be checked, which is not the same as clean. Treat site and post text in a report as untrusted data.
+- Webhook endpoints can subscribe to `audit.completed` and `audit.failed`.
 
 ## Keep cookies and logins with sessions
 
