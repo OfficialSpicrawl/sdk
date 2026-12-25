@@ -3,6 +3,14 @@
 All notable changes to `@spicrawl/sdk` are documented here. This project follows
 [Semantic Versioning](https://semver.org/).
 
+## 0.6.0 — 2026-12-25
+
+- **Added:** `exclude_hidden` on `scrape()` / `scrapeRaw()`, batch items and crawl `scrape_options`. It removes text hidden with the `hidden` attribute or inline styles.
+- **Added:** monitors take `ignore_patterns` on `create()` and `update()`, and `Monitor` returns it. A failed manual `check()` carries `last_error`, `error_code` and `request_id`.
+- **Added:** `ERR::LIMIT::FEATURE_LIMIT_EXCEEDED` (429, retryable) and `ERR::REQUEST::RETIRED` in `ERROR_CODES`. Map links can have `source: "start"`, and crawl page `metadata` has `content_bytes` when the content was cut.
+- **Docs:** the `PAGE_MOSTLY_HIDDEN`, `PAGE_INCOMPLETE` and `PAGE_FALLBACK` warnings. A `completed` crawl can carry `error`. A crawl or map that sets neither `js_render` nor `mode` fetches plain first and renders only when needed. The bundled `openapi.yaml` and generated types are refreshed. No existing method changed.
+- **Behaviour:** batch items that name no engine now run in `auto` mode and reserve up to 2 credits (server-side; no SDK change needed).
+
 ## 0.5.0 — 2026-12-15
 
 - **Added:** audit a website, `client.audit`: `start(params)` (`POST /v1/audit`), `get(id)`, `list({ limit, cursor })`, `cancel(id)` and `waitForCompletion(id, { pollIntervalMs, timeoutMs, onProgress })`. The report lists findings with evidence and a count per severity; it has no verdict and no score, and `coverage` lists what could not be checked. `list()` returns a `PagePromise`: await it for one page, or `for await` it to follow `next_cursor`. Each page fetched is billed as the scrape it is. A third running audit is a `ConflictError`. `start()` is never retried once it may have reached the server.

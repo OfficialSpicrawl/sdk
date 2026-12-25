@@ -100,6 +100,17 @@ const r = await spicrawl.scrapeRaw({ url: "https://example.com", response_format
 if (r.format === "text") console.log(r.body);
 ```
 
+### Leave out hidden text
+
+`exclude_hidden: true` removes text hidden with the `hidden` attribute or inline styles from `markdown`, `text` and `json` results. It also works on batch items and crawl `scrape_options`. `html` is not changed unless `extract`, `autoparse` or `links` is also set. Hiding done by a stylesheet or script is not detected.
+
+```ts
+const page = await spicrawl.scrape({ url: "https://example.com", exclude_hidden: true });
+console.log(page.warnings); // may include PAGE_MOSTLY_HIDDEN
+```
+
+`PAGE_INCOMPLETE` (the page looks like an error screen or a loading placeholder) and `PAGE_FALLBACK` (a fuller, earlier result was returned) can appear in `warnings` too.
+
 ### Send a request body (POST)
 
 Set `method` to `POST`, `PUT`, `PATCH` or `DELETE` and pass a `body`. A JSON object or array is sent as JSON. Plain fetch only: a body is refused with `js_render`, `stealth`, `session_id` and other browser options. The workspace must have request bodies enabled.
@@ -210,7 +221,7 @@ const item = await spicrawl.batch.taskContent(job.id, 0);        // one item's p
 ```ts
 const map = await spicrawl.map({ url: "https://docs.example.com", include_paths: ["/docs/*"], limit: 1000 });
 console.log(map.total, map.truncated, map.credits_charged);
-for (const l of map.links) console.log(l.url, l.source); // "sitemap" or "links"
+for (const l of map.links) console.log(l.url, l.source); // "sitemap", "links" or "start"
 
 const started = await spicrawl.crawl.start({
   url: "https://docs.example.com",
@@ -230,6 +241,8 @@ for await (const page of spicrawl.crawl.pages(started.id, { status: "done" })) {
 - `crawl.start()` answers 202 and charges nothing up front. At most 2 crawls run at once; a third throws `ConflictError` (409). It is never retried once it may have reached the server.
 - `crawl.get(id)` returns the status (`running`, `completed`, `cancelled` or `failed`), per-status `counts` and `credits_used`. `crawl.cancel(id)` stops a running crawl. `crawl.list()` returns your 20 most recent crawls.
 - `crawl.pages(id, { status, cursor, limit })` returns a `PagePromise`: `await` it for one page, or `for await` it to follow `next_cursor`. Pages can be read while the crawl runs. `content` is set on `done` pages only.
+- Without `js_render` or `mode` in `scrape_options`, each page is fetched plain first and rendered only when needed (1 or 2 credits). A `completed` crawl can still carry `error`, saying why it stopped early.
+- `map.complete` is false when a sitemap could not be read, the site has none, or `sitemap: "skip"`.
 - `crawl.waitForCompletion()` polls until the crawl finishes and throws `APITimeoutError` after `timeoutMs`.
 
 ## Audit a website
@@ -388,18 +401,21 @@ if (!ok) return res.status(400).end();
 A monitor watches one page, or with `scope: "site"` every page reachable from its URL on the same host. The first successful check records a baseline. Later checks report a change once `confirm_checks` checks in a row agree on the new content.
 
 ```ts
+const endpointId = "..."; // the id of one of your webhook endpoints
 const monitor = await spicrawl.monitors.create({
   url: "https://example.com/pricing",
   webhook_endpoint_id: endpointId,
   interval_seconds: 3600,
   selector: ".plans",
   js_render: true,
+  ignore_patterns: ["Updated \\d{4}-\\d{2}-\\d{2}"], // Go regular expressions, cut out before comparing
 });
 const result = await spicrawl.monitors.check(monitor.id); // check now: outcome "unchanged" | "changed" | "not_modified" | "failed"
 const { data: changes } = await spicrawl.monitors.changes(monitor.id, { limit: 10 });
 ```
 
 - `create()` needs a `url`. Set `webhook_endpoint_id` to receive `monitor.changed` and `monitor.failed`. `interval_seconds` is 60 to 2,592,000. `max_credits_per_run` caps what one check may spend.
+- `ignore_patterns` takes up to 20 patterns. `update()` replaces the whole list (`[]` clears it). A failed `check()` carries `last_error`, and `error_code` and `request_id` when there are some.
 - `pages(id)` lists the pages a site monitor tracks; a page that disappears stays listed with `removed_at`. A page monitor answers 404.
 - `delete()` stops the checks and removes the change history.
 
@@ -452,7 +468,7 @@ Every error the SDK throws is a `SpicrawlError`. HTTP errors map to subclasses b
 | `APIConnectionError` | none (`status` 0) | DNS failure, refused or reset connection |
 | `APITimeoutError` | none (`status` 0) | `timeoutMs` exceeded; subclass of `APIConnectionError` |
 
-Each error carries `status`, `code` (a stable `ERR::FAMILY::NAME`), `retryable` (the server's verdict), `retryAfterSeconds`, `requestId`, `diagnostics.hint`, the raw `problem` body and `fix`: when the platform can build one, the corrected request (for example `method` added for a body). Review `fix` before you resend it; the SDK never resends it for you. `ERROR_CODES` lists all 57 documented codes.
+Each error carries `status`, `code` (a stable `ERR::FAMILY::NAME`), `retryable` (the server's verdict), `retryAfterSeconds`, `requestId`, `diagnostics.hint`, the raw `problem` body and `fix`: when the platform can build one, the corrected request (for example `method` added for a body). Review `fix` before you resend it; the SDK never resends it for you. `ERROR_CODES` lists every documented code.
 
 ```ts
 import { Spicrawl, RateLimitError, isSpicrawlError } from "@spicrawl/sdk";

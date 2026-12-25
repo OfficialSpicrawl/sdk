@@ -26,7 +26,7 @@ export interface paths {
          *
          *     Billing: failures cost 0 (errors, bot challenges, timeouts, target statuses other than 200/404/410 unless listed in allowed_status_codes, undelivered screenshots). A cache hit is billed at the same price as the fetch that stored it: the cache saves the fetch (latency and load on the target), not credits. Like any request, a hit is refused with 402 when the monthly allowance cannot cover its price. Check X-Credits-Charged.
          *
-         *     Bot challenges: a challenge page attributed to a named vendor (Cloudflare, DataDome, PerimeterX, Akamai) is never returned as a success. A fetch through a managed pool exit that meets one is retried once on a different exit, free (GET/HEAD/OPTIONS only, not with `sticky_key` or `session_id`, never on your own `proxy`). When you bring your own `proxy` (residential works best) and send no `mode=auto`, a request whose page is still a challenge is escalated automatically to stronger full-browser rendering on the same exit, which works through the interstitial and returns the real page; there is no flag to set. This is how Cloudflare-protected pages are supported. Automatic handling on managed premium exits is coming soon. Success is not guaranteed for every page. Only the tier that returned the page is billed (up to 25 credits, or the first tier's price), and 0 if every tier was challenged (502 ERR::UPSTREAM::CHALLENGE). On the default shared pool a challenged page may return that error; retry with your own residential `proxy`. A transport error, a refusal with no vendor marker (such as a bare 403) or a non-billable status such as 404 does not escalate. Escalation is skipped for a non-GET method, response_format=pdf, a screenshot, actions, a `proxy` that is not http://, or a max_cost below the escalated price; an allowance that covers the first attempt but not the escalation runs the request without it. X-Engine reports the rendering tier that served, each abandoned tier adds an `X-Warning: ESCALATED`, and diagnostics.attempts lists every attempt (in the JSON envelope on a successful escalation). On a successful escalation the JSON envelope's `warnings` array carries the same `ESCALATED` entries. Batch items never escalate.
+         *     Bot challenges: a challenge page attributed to a named vendor (Cloudflare, DataDome, PerimeterX, Akamai) is never returned as a success. A fetch through a managed pool exit that meets one is retried once on a different exit, free (GET/HEAD/OPTIONS only, not with `sticky_key` or `session_id`, never on your own `proxy`). When you bring your own `proxy` (residential works best) and send no `mode=auto`, a request whose page is still a challenge is escalated automatically to stronger full-browser rendering on the same exit, which works through the interstitial and returns the real page; there is no flag to set. This is how Cloudflare-protected pages are supported. Automatic handling on managed premium exits is coming soon. Success is not guaranteed for every page. Only the tier that returned the page is billed (up to 25 credits, or the first tier's price), and 0 if every tier was challenged (502 ERR::UPSTREAM::CHALLENGE). On the default shared pool a challenged page may return that error; retry with your own residential `proxy`. A transport error, a refusal with no vendor marker (such as a bare 403) or a non-billable status such as 404 does not escalate. Escalation is skipped for a non-GET method, response_format=pdf, a screenshot, actions, a `proxy` that is not http://, or a max_cost below the escalated price; an allowance that covers the first attempt but not the escalation runs the request without it. X-Engine reports the rendering tier that served, each abandoned tier adds an `X-Warning: ESCALATED`, and diagnostics.attempts lists every attempt (in the JSON envelope on a successful escalation). On a successful escalation the JSON envelope's `warnings` array carries the same `ESCALATED` entries. Batch items do not escalate this way; a batch item that names no engine has its own steps (see the batch request fields).
          *
          *     Status: the HTTP status is the platform's. A blocked or erroring site is usually still HTTP 200 - read envelope `status` or X-Target-Status for the site's answer. Errors are application/problem+json; retry only when `retryable` is true.
          *
@@ -49,7 +49,7 @@ export interface paths {
          *
          *     Billing: failures cost 0 (errors, bot challenges, timeouts, target statuses other than 200/404/410 unless listed in allowed_status_codes, undelivered screenshots). A cache hit is billed at the same price as the fetch that stored it: the cache saves the fetch (latency and load on the target), not credits. Like any request, a hit is refused with 402 when the monthly allowance cannot cover its price. Check X-Credits-Charged.
          *
-         *     Bot challenges: a challenge page attributed to a named vendor (Cloudflare, DataDome, PerimeterX, Akamai) is never returned as a success. A fetch through a managed pool exit that meets one is retried once on a different exit, free (GET/HEAD/OPTIONS only, not with `sticky_key` or `session_id`, never on your own `proxy`). When you bring your own `proxy` (residential works best) and send no `mode=auto`, a request whose page is still a challenge is escalated automatically to stronger full-browser rendering on the same exit, which works through the interstitial and returns the real page; there is no flag to set. This is how Cloudflare-protected pages are supported. Automatic handling on managed premium exits is coming soon. Success is not guaranteed for every page. Only the tier that returned the page is billed (up to 25 credits, or the first tier's price), and 0 if every tier was challenged (502 ERR::UPSTREAM::CHALLENGE). On the default shared pool a challenged page may return that error; retry with your own residential `proxy`. A transport error, a refusal with no vendor marker (such as a bare 403) or a non-billable status such as 404 does not escalate. Escalation is skipped for a non-GET method, response_format=pdf, a screenshot, actions, a `proxy` that is not http://, or a max_cost below the escalated price; an allowance that covers the first attempt but not the escalation runs the request without it. X-Engine reports the rendering tier that served, each abandoned tier adds an `X-Warning: ESCALATED`, and diagnostics.attempts lists every attempt (in the JSON envelope on a successful escalation). On a successful escalation the JSON envelope's `warnings` array carries the same `ESCALATED` entries. Batch items never escalate.
+         *     Bot challenges: a challenge page attributed to a named vendor (Cloudflare, DataDome, PerimeterX, Akamai) is never returned as a success. A fetch through a managed pool exit that meets one is retried once on a different exit, free (GET/HEAD/OPTIONS only, not with `sticky_key` or `session_id`, never on your own `proxy`). When you bring your own `proxy` (residential works best) and send no `mode=auto`, a request whose page is still a challenge is escalated automatically to stronger full-browser rendering on the same exit, which works through the interstitial and returns the real page; there is no flag to set. This is how Cloudflare-protected pages are supported. Automatic handling on managed premium exits is coming soon. Success is not guaranteed for every page. Only the tier that returned the page is billed (up to 25 credits, or the first tier's price), and 0 if every tier was challenged (502 ERR::UPSTREAM::CHALLENGE). On the default shared pool a challenged page may return that error; retry with your own residential `proxy`. A transport error, a refusal with no vendor marker (such as a bare 403) or a non-billable status such as 404 does not escalate. Escalation is skipped for a non-GET method, response_format=pdf, a screenshot, actions, a `proxy` that is not http://, or a max_cost below the escalated price; an allowance that covers the first attempt but not the escalation runs the request without it. X-Engine reports the rendering tier that served, each abandoned tier adds an `X-Warning: ESCALATED`, and diagnostics.attempts lists every attempt (in the JSON envelope on a successful escalation). On a successful escalation the JSON envelope's `warnings` array carries the same `ESCALATED` entries. Batch items do not escalate this way; a batch item that names no engine has its own steps (see the batch request fields).
          *
          *     Status: the HTTP status is the platform's. A blocked or erroring site is usually still HTTP 200 - read envelope `status` or X-Target-Status for the site's answer. Errors are application/problem+json; retry only when `retryable` is true.
          *
@@ -532,8 +532,8 @@ export interface paths {
          *
          *     `links` holds the start URL first, then every URL that passed `include_paths`, `exclude_paths` and the host
          *     rule (the exact host, or its subdomains with `allow_subdomains`). Each link carries its `source` (`sitemap`
-         *     or `links`) and, for sitemap entries, `lastmod`. `truncated` is true when more URLs matched than `limit`
-         *     allows. `complete` is true when every sitemap was read, even though the start page's links are read too. It is false when a sitemap could not be read, or with `sitemap: skip`.
+         *     or `links`, or `start` for a start URL that no sitemap lists) and, for sitemap entries, `lastmod`. `truncated` is true when more URLs matched than `limit`
+         *     allows. `complete` is true when every sitemap was read, even though the start page's links are read too. It is false when a sitemap could not be read or the site has none, or with `sitemap: skip`.
          *
          *     Each fetch discovery makes (the start page and each sitemap file) is an ordinary scrape and bills itself.
          *     `credits_charged`, and the `X-Credits-Charged` header, hold their sum. `robots.txt` is honoured.
@@ -579,8 +579,8 @@ export interface paths {
          *     count as depth 1.
          *
          *     Each page that is fetched is billed as the scrape it is. Nothing is charged at submission.
-         *     `estimate_credits` is `limit` times the price of one page (1 credit, 3 with `js_render`), an upper bound. It leaves out discovery (`robots.txt` and each sitemap file, 1 credit each), which `max_credits` does cover.
-         *     `robots.txt` and each sitemap file are fetched as ordinary scrapes, 1 credit each for a plain fetch, and count
+         *     `estimate_credits` is `limit` times the dearest price of one ordinary page (2 credits by default or with `mode: auto`, otherwise 1), a worst case. Pages on sites that need a signed-in account can cost more. It leaves out discovery (`robots.txt` and each sitemap file, 1 credit each, up to 2), which `max_credits` does cover.
+         *     `robots.txt` and each sitemap file are fetched as ordinary scrapes on the default ladder, 1 credit each and up to 2 when blocked, and count
          *     in `credits_used`. `max_credits` is a hard cap: the crawl stops fetching when the next page would pass it, and the pages still
          *     queued become `over_budget`.
          *
@@ -826,7 +826,7 @@ export interface paths {
          *     plan minimum and the value you set: it shortens while the page changes and lengthens while it does not. See
          *     `current_interval_seconds`.
          *
-         *     Each check bills the same credits as the scrape that performed it: 1 credit for a plain fetch, more with
+         *     Each check bills the same credits as the scrape that performed it: 1 credit, with or without
          *     `js_render`. Checks are billed to the API key that created the monitor, and that key must stay valid.
          *
          *     `url` on a loopback, private, link-local or otherwise non-public address is refused with 400
@@ -2204,7 +2204,7 @@ export interface components {
          *     whether it is retryable.
          * @enum {string}
          */
-        ErrorCode: "ERR::AUTH::MISSING_KEY" | "ERR::AUTH::INVALID_KEY" | "ERR::AUTH::REVOKED_KEY" | "ERR::AUTH::EXPIRED_KEY" | "ERR::AUTH::FORBIDDEN" | "ERR::AUTH::INSUFFICIENT_SCOPE" | "ERR::AUTH::INVALID_TOKEN" | "ERR::AUTH::INVALID_CREDENTIALS" | "ERR::AUTH::ENGINE_NOT_ENTITLED" | "ERR::AUTH::BODY_NOT_ENABLED" | "ERR::AUTH::BODY_PAUSED" | "ERR::REQUEST::INVALID" | "ERR::REQUEST::MISSING_PARAMETER" | "ERR::REQUEST::INVALID_PARAMETER" | "ERR::REQUEST::INCOMPATIBLE_FLAGS" | "ERR::REQUEST::NOT_FOUND" | "ERR::REQUEST::BEYOND_RETENTION" | "ERR::REQUEST::CONFLICT" | "ERR::REQUEST::PAYLOAD_TOO_LARGE" | "ERR::REQUEST::BODY_NEEDS_METHOD" | "ERR::REQUEST::BODY_NEEDS_PLAIN_FETCH" | "ERR::REQUEST::BODY_TOO_LARGE" | "ERR::REQUEST::BODY_INVALID" | "ERR::REQUEST::BODY_REFUSED" | "ERR::REQUEST::RETIRED" | "ERR::SECURITY::SSRF_BLOCKED" | "ERR::SECURITY::URL_BLOCKED" | "ERR::SECURITY::INVALID_URL" | "ERR::SESSION::NOT_FOUND" | "ERR::SESSION::EXPIRED" | "ERR::SESSION::RELEASED" | "ERR::SESSION::BUSY" | "ERR::SESSION::STATE_CORRUPT" | "ERR::LIMIT::RATE_LIMITED" | "ERR::LIMIT::CONCURRENCY_EXCEEDED" | "ERR::LIMIT::QUOTA_EXCEEDED" | "ERR::LIMIT::MAX_COST_EXCEEDED" | "ERR::LIMIT::SESSIONS_EXCEEDED" | "ERR::LIMIT::PARTNER_WORKSPACE_LIMIT" | "ERR::LIMIT::DAILY_LIMIT_EXCEEDED" | "ERR::LIMIT::BODY_RATE_LIMITED" | "ERR::UPSTREAM::TIMEOUT" | "ERR::UPSTREAM::DNS_FAILED" | "ERR::UPSTREAM::TLS_FAILED" | "ERR::UPSTREAM::CONNECTION_RESET" | "ERR::UPSTREAM::TOO_MANY_REDIRECTS" | "ERR::UPSTREAM::ERROR" | "ERR::UPSTREAM::CHALLENGE" | "ERR::PROXY::EXHAUSTED" | "ERR::PROXY::UNREACHABLE" | "ERR::PROXY::AUTH_FAILED" | "ERR::PROXY::RATE_LIMITED" | "ERR::ENGINE::RENDER_FAILED" | "ERR::ENGINE::UNAVAILABLE" | "ERR::EXTRACT::FAILED" | "ERR::EXTRACT::INVALID_RULES" | "ERR::INTERNAL::ERROR" | "ERR::INTERNAL::UNAVAILABLE";
+        ErrorCode: "ERR::AUTH::MISSING_KEY" | "ERR::AUTH::INVALID_KEY" | "ERR::AUTH::REVOKED_KEY" | "ERR::AUTH::EXPIRED_KEY" | "ERR::AUTH::FORBIDDEN" | "ERR::AUTH::INSUFFICIENT_SCOPE" | "ERR::AUTH::INVALID_TOKEN" | "ERR::AUTH::INVALID_CREDENTIALS" | "ERR::AUTH::ENGINE_NOT_ENTITLED" | "ERR::AUTH::BODY_NOT_ENABLED" | "ERR::AUTH::BODY_PAUSED" | "ERR::REQUEST::INVALID" | "ERR::REQUEST::MISSING_PARAMETER" | "ERR::REQUEST::INVALID_PARAMETER" | "ERR::REQUEST::INCOMPATIBLE_FLAGS" | "ERR::REQUEST::NOT_FOUND" | "ERR::REQUEST::BEYOND_RETENTION" | "ERR::REQUEST::CONFLICT" | "ERR::REQUEST::PAYLOAD_TOO_LARGE" | "ERR::REQUEST::BODY_NEEDS_METHOD" | "ERR::REQUEST::BODY_NEEDS_PLAIN_FETCH" | "ERR::REQUEST::BODY_TOO_LARGE" | "ERR::REQUEST::BODY_INVALID" | "ERR::REQUEST::BODY_REFUSED" | "ERR::REQUEST::RETIRED" | "ERR::SECURITY::SSRF_BLOCKED" | "ERR::SECURITY::URL_BLOCKED" | "ERR::SECURITY::INVALID_URL" | "ERR::SESSION::NOT_FOUND" | "ERR::SESSION::EXPIRED" | "ERR::SESSION::RELEASED" | "ERR::SESSION::BUSY" | "ERR::SESSION::STATE_CORRUPT" | "ERR::LIMIT::RATE_LIMITED" | "ERR::LIMIT::CONCURRENCY_EXCEEDED" | "ERR::LIMIT::QUOTA_EXCEEDED" | "ERR::LIMIT::MAX_COST_EXCEEDED" | "ERR::LIMIT::SESSIONS_EXCEEDED" | "ERR::LIMIT::PARTNER_WORKSPACE_LIMIT" | "ERR::LIMIT::DAILY_LIMIT_EXCEEDED" | "ERR::LIMIT::FEATURE_LIMIT_EXCEEDED" | "ERR::LIMIT::BODY_RATE_LIMITED" | "ERR::UPSTREAM::TIMEOUT" | "ERR::UPSTREAM::DNS_FAILED" | "ERR::UPSTREAM::TLS_FAILED" | "ERR::UPSTREAM::CONNECTION_RESET" | "ERR::UPSTREAM::TOO_MANY_REDIRECTS" | "ERR::UPSTREAM::ERROR" | "ERR::UPSTREAM::CHALLENGE" | "ERR::PROXY::EXHAUSTED" | "ERR::PROXY::UNREACHABLE" | "ERR::PROXY::AUTH_FAILED" | "ERR::PROXY::RATE_LIMITED" | "ERR::ENGINE::RENDER_FAILED" | "ERR::ENGINE::UNAVAILABLE" | "ERR::EXTRACT::FAILED" | "ERR::EXTRACT::INVALID_RULES" | "ERR::INTERNAL::ERROR" | "ERR::INTERNAL::UNAVAILABLE";
         FeedbackRequest: {
             /**
              * @description The request you are reporting on, from its `X-Request-Id` or the `request_id` of an error body. It must belong to this key's project, and be inside the retention window.
@@ -2496,6 +2496,11 @@ export interface components {
             include_tags?: string[];
             /** @description CSS selectors; remove matching elements, applied after include_tags and before main_content_only. */
             exclude_tags?: string[];
+            /**
+             * @description Removes text hidden with the `hidden` attribute or inline styles (`display:none`, `visibility:hidden`, `opacity:0`, `font-size:0`, clipped or far off-screen boxes, `transform:scale(0)`, transparent text, or text the same colour as its own inline background in common notations), plus `<input type="hidden">`. Zero-width space, word joiner, byte-order mark and tag characters are stripped from the text; joiners that emoji and some scripts need are kept. Off by default. Not detected: hiding done by a site's stylesheet or by script, a 1px clipped box, and a visible child of a hidden parent (it goes with the parent). A collapsed `<details>` stays. Structured data taken from page metadata (JSON-LD, meta tags via `autoparse`) is not filtered. Applies to `markdown`, `text` and `json`. `html` is the page as retrieved and is not changed, except when `extract`, `autoparse` or `links` is also set: then the content is the cleaned page and hidden elements are removed. If most of the page's text is marked hidden, the small result carries the `PAGE_MOSTLY_HIDDEN` warning; if the page only fades its content in, retry without `exclude_hidden`.
+             * @default false
+             */
+            exclude_hidden?: boolean;
             /**
              * @description When the target returns a PDF and markdown/text is requested, parse it to text. false refuses it with 502 ERR::EXTRACT::FAILED (0 credits); response_format=html always returns the raw bytes. If omitted, the project's stored default applies.
              * @default true
@@ -3182,17 +3187,23 @@ export interface components {
          *     job-level value, overridden by the item's value (an explicit `false` on an item wins), with the project's
          *     dashboard defaults underneath both. Validation happens for every item at submission.
          *
-         *     What the batch worker executes: each item is one fetch or one render, and the document is returned as
+         *     What the batch worker executes: each item is a page fetch or render, and the document is returned as
          *     `response_format` (`html` by default, `markdown` or `text`). A field is either honoured on a batch item
          *     or refused at submission, never accepted and skipped. Refused with 400 INVALID_PARAMETER, naming every offending
          *     field, with nothing queued or charged: `actions`, `scroll_pages`, `sections` (when true), `screenshot` and its options, `network_capture`, `extract`,
          *     `extract_preset`, `ai_extract`, `autoparse`, `links`, `session_id`, `body`, `headers`, `cache`/`cache_ttl`, `original_status`,
-         *     `allowed_status_codes`, `parse_pdf=true`, `mode=auto`, `response_format=pdf`, `response_format=json` when sent (the JSON envelope is /v1/scrape only), `solve_captcha`, and a non-GET `method` with
-         *     `js_render` or `stealth`. A value that asks for nothing (`screenshot: false`, an empty list) is accepted. A
+         *     `allowed_status_codes`, `response_format=pdf`, `response_format=json` when sent (the JSON envelope is /v1/scrape only), `solve_captcha`, and a non-GET `method` with
+         *     `js_render`, `stealth` or `mode=auto`. A value that asks for nothing (`screenshot: false`, an empty list) is accepted. A
          *     refusal caused by a project default says so in `detail`. Use /v1/scrape for those fields.
          *
-         *     A batch item is priced when it is accepted, so a bot challenge never escalates it to stronger rendering or retries it on a
-         *     different exit the way it can a /v1/scrape request with your own `proxy`.
+         *     An item that names no engine (no `js_render`, `stealth` or `mode`, and no project default for `js_render`) or
+         *     says `mode=auto` tries a plain fetch first. If the page is blocked, it tries JavaScript rendering, then a
+         *     full browser. Only the step that returned the page is charged, and a page that no step could get costs
+         *     nothing. Up to 2 credits per URL are reserved when the batch is accepted (more on a residential exit); what
+         *     the page did not need is returned to your allowance about a minute after the item finishes. To keep an item
+         *     to what it was before, send `max_cost: 1` (plain fetch and JavaScript rendering only) or `js_render: false`
+         *     (plain fetch only); `js_render: true` and `stealth` also stay on one step. A batch never retries on a
+         *     different exit the way /v1/scrape can with your own `proxy`.
          */
         BatchScrapeParams: {
             /** @description Honoured on fetched items. A method other than GET with `js_render` or `stealth` is refused with 400, because a browser navigation is always a GET. */
@@ -3205,7 +3216,7 @@ export interface components {
             solve_captcha?: components["schemas"]["ScrapeRequest"]["solve_captcha"];
             /** @description Applied by the batch worker on fetched items. Default true, as on /v1/scrape; false on the item, the job or the project defaults opts out. */
             impersonate?: components["schemas"]["ScrapeRequest"]["impersonate"];
-            /** @description `auto` is refused on batch with 400 INVALID_PARAMETER, also when it comes from the project defaults; the batch worker does not escalate. It runs the rendering that `js_render` or `stealth` selects. */
+            /** @description `auto` is accepted on batch, as is leaving the engine out: a blocked page is tried again with JavaScript rendering, then a full browser, and only the step that returned the page is charged. Incompatible with `js_render` and `stealth`, and with a non-GET `method`. Without `mode` and without `js_render`, `stealth` or a project default for `js_render`, an item behaves as `auto`. */
             mode?: components["schemas"]["ScrapeRequest"]["mode"];
             /**
              * @deprecated
@@ -3277,10 +3288,12 @@ export interface components {
             include_tags?: components["schemas"]["ScrapeRequest"]["include_tags"];
             /** @description Honoured on `markdown` and `text` items. */
             exclude_tags?: components["schemas"]["ScrapeRequest"]["exclude_tags"];
-            /** @description The batch worker has no PDF parser. `true` is refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); use /v1/scrape. `false` is accepted. */
+            /** @description Honoured on `markdown` and `text` items. Off unless set. */
+            exclude_hidden?: components["schemas"]["ScrapeRequest"]["exclude_hidden"];
+            /** @description Honoured on `markdown` and `text` items, as on /v1/scrape. */
             parse_pdf?: components["schemas"]["ScrapeRequest"]["parse_pdf"];
             /**
-             * @description Honoured. `html` (the default) returns the document as retrieved; `markdown` and `text` run the same conversion as /v1/scrape. `json` is refused with 400 INVALID_PARAMETER when you send it (a project default of `json` is ignored and runs as `html`): the JSON envelope exists only on /v1/scrape. A document that is not HTML (a PDF, an image, JSON) fails a `markdown` or `text` item with EXTRACTION_FAILED; request `html` to get it as retrieved. `pdf` is refused with 400, also when it comes from the project defaults.
+             * @description Honoured. `html` (the default) returns the document as retrieved; `markdown` and `text` run the same conversion as /v1/scrape. `json` is refused with 400 INVALID_PARAMETER when you send it (a project default of `json` is ignored and runs as `html`): the JSON envelope exists only on /v1/scrape. Readable text that is not a web page (a markdown file, JSON, CSV, an RSS or Atom feed) is returned as it is for `markdown` and `text`, and a PDF is returned as its text. An encrypted or scanned PDF, an image or another binary file fails the item with EXTRACTION_FAILED. `pdf` is refused with 400, also when it comes from the project defaults.
              * @default html
              * @enum {string}
              */
@@ -3289,7 +3302,7 @@ export interface components {
             cache?: components["schemas"]["ScrapeRequest"]["cache"];
             /** @description A non-zero value is refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); use /v1/scrape. */
             cache_ttl?: components["schemas"]["ScrapeRequest"]["cache_ttl"];
-            /** @description Per-ITEM credit ceiling, checked at submission against the item's dearest outcome (400 if exceeded). For a ceiling on the whole run use `credit_budget`. */
+            /** @description Per-ITEM credit ceiling, checked at submission against the item's dearest outcome (400 if exceeded). A `max_cost` of 1 leaves off the full-browser step of an item that tries blocked pages again, so it reserves 1 credit. For a ceiling on the whole run use `credit_budget`. */
             max_cost?: components["schemas"]["ScrapeRequest"]["max_cost"];
             /** @description Refused on batch with 400 INVALID_PARAMETER (nothing queued or charged); use /v1/scrape. Result lines always carry the target status in `http_status`. */
             original_status?: components["schemas"]["ScrapeRequest"]["original_status"];
@@ -3499,7 +3512,7 @@ export interface components {
              * @description Failed-item count that aborts the job. Absent when not set.
              */
             failure_threshold?: number;
-            /** @description Credits RESERVED against the monthly allowance at submission — the dearest outcome of every item (whole credits, rounded down). It is a hold, not a charge; credits held for items that fail, are cancelled or skipped are returned to the monthly allowance within about a minute of the item finishing, by a background settler. Succeeded items keep their charge. Not increased by appends. Appended items are reserved when they are added, and the append's own total is its `X-Request-Cost`. Retrying failed items (`POST /v1/batch/{id}/retry`) holds their price again first and is refused with 402 if the allowance cannot cover it. */
+            /** @description Credits RESERVED against the monthly allowance at submission — the dearest outcome of every item (whole credits, rounded down). It is a maximum, not a forecast and not a charge. An item that tries blocked pages again with a better step reserves up to 2 credits and is charged only the step that returned the page. Credits held for items that fail, are cancelled or skipped, and the part of a hold a page did not need (including a blocked page, which costs nothing), are returned to the monthly allowance within about a minute of the item finishing, by a background settler. Succeeded items keep their charge. If the allowance cannot cover the maximum but can cover it without the full-browser step, the batch is accepted without that step and `warnings` says so. Not increased by appends. Appended items are reserved when they are added, and the append's own total is its `X-Request-Cost`. Retrying failed items (`POST /v1/batch/{id}/retry`) holds their price again first and is refused with 402 if the allowance cannot cover it. */
             estimated_credits: number;
             /**
              * Format: int64
@@ -5184,6 +5197,8 @@ export interface components {
             include_paths: string[];
             /** @description Site monitors only. Path patterns that drop a page. A page that matches one is dropped even when it matches `include_paths`. The start URL is exempt from both lists. */
             exclude_paths: string[];
+            /** @description Regular expressions (Go syntax). Every match is cut out of the page text before it is compared, stored and diffed, so dates and counters raise no change. Without a `selector` the text is markdown, so some characters are escaped: `visit_scheme` reads `visit\_scheme`, matched by `visit\\?_scheme`. Empty when none. */
+            ignore_patterns: string[];
             /** @description Site monitors only. A run stops fetching when the next fetch would exceed this many credits, discovery included. A fetch that costs more than expected can overrun it by about one fetch. Null for no cap. */
             max_credits_per_run: number | null;
             /** @description Site monitors only. Pages the monitor currently tracks, not counting removed ones. Null for page monitors. */
@@ -5217,6 +5232,8 @@ export interface components {
             include_paths?: string[];
             /** @description Site only. Path patterns that drop a page. */
             exclude_paths?: string[];
+            /** @description Up to 20 regular expressions (Go syntax, 200 characters each, none may match empty text). Every match is cut out of the page text before it is compared, stored and diffed. Works for page and site monitors. */
+            ignore_patterns?: string[];
             /** @description Site only. Optional cap on the credits one run may spend. */
             max_credits_per_run?: number;
         };
@@ -5237,6 +5254,8 @@ export interface components {
             include_paths?: string[];
             /** @description Site monitors only. Replaces the whole list. */
             exclude_paths?: string[];
+            /** @description Replaces the whole list; `[]` clears it. Changing it re-baselines the monitor quietly: the next check stores the new baseline and raises no change. */
+            ignore_patterns?: string[];
             /** @description Site monitors only. Null removes the cap. */
             max_credits_per_run?: number | null;
         };
@@ -5268,10 +5287,7 @@ export interface components {
              * @default false
              */
             allow_subdomains?: boolean;
-            /**
-             * @description Render the start page in a browser before reading its links. Billed as `js_render` on `/v1/scrape`.
-             * @default false
-             */
+            /** @description Not set (the default): the start page is fetched the plain way first and read in a browser only if that is blocked or comes back empty, billed at the step that returned it. `true` always renders it, billed as `js_render` on `/v1/scrape`. `false` always fetches it plain. */
             js_render?: boolean;
         };
         MapLink: {
@@ -5283,15 +5299,19 @@ export interface components {
              */
             lastmod?: string;
             /**
-             * @description Where the URL was found.
+             * @description Where the URL was found. `start` is the start URL (the first entry, always listed) when no sitemap lists it.
              * @enum {string}
              */
-            source: "sitemap" | "links";
+            source: "sitemap" | "links" | "start";
         };
         /**
          * @example {
          *       "url": "https://docs.example.com/",
          *       "links": [
+         *         {
+         *           "url": "https://docs.example.com/",
+         *           "source": "start"
+         *         },
          *         {
          *           "url": "https://docs.example.com/a",
          *           "lastmod": "2026-11-01",
@@ -5316,7 +5336,7 @@ export interface components {
             total: number;
             /** @description More URLs matched than `limit` allows. */
             truncated: boolean;
-            /** @description True when every sitemap was read, even though the start page's links are read too. False when a sitemap could not be read, or with `sitemap: skip`. */
+            /** @description True when every sitemap was read, even though the start page's links are read too. False when a sitemap could not be read or the site has none (the list then holds only the start URL and its page's links, one level deep), or with `sitemap: skip`. */
             complete: boolean;
             /** @description Credits the discovery fetches cost. */
             credits_charged: number;
@@ -5330,15 +5350,13 @@ export interface components {
              */
             response_format?: "markdown" | "html" | "text" | "json";
             main_content_only?: boolean;
+            exclude_hidden?: components["schemas"]["ScrapeRequest"]["exclude_hidden"];
             /**
              * @description Add `links` to every `done` page, the page's links as absolute URLs.
              * @default false
              */
             links?: boolean;
-            /**
-             * @description Render each page in a browser. Each page costs 1 credit, the same as without rendering.
-             * @default false
-             */
+            /** @description Not set (the default, with no `mode` either): each page is fetched plain first and rendered in a browser only if that is blocked, thin or incomplete, billed at the step that returned it (1 or 2 credits). `false` keeps the plain fetch at 1 credit. `true` always renders. */
             js_render?: boolean;
             /** @description Same as `mode` on `/v1/scrape`. */
             mode?: string;
@@ -5395,7 +5413,7 @@ export interface components {
             status: string;
             /** Format: uri */
             url: string;
-            /** @description `limit` times the price of one page: 1 credit, or 3 with `js_render`. An upper bound, not a charge. */
+            /** @description `limit` times the dearest price of one ordinary page: 2 credits by default or with `mode: auto`, otherwise 1. A worst case, not a charge. Pages on sites that need a signed-in account can cost more. */
             estimate_credits: number;
         };
         /**
@@ -5457,7 +5475,7 @@ export interface components {
             truncated: boolean;
             /** @description Credits spent on fetched pages so far. */
             credits_used: number;
-            /** @description Why the crawl failed, for example `robots.txt unreachable`. Null otherwise. */
+            /** @description Why the crawl failed, for example `robots.txt unreachable`, or why it stopped early. A `completed` crawl that `max_credits` left with no page reads `max_credits was reached before any page was fetched`. Null otherwise. */
             error?: string | null;
         };
         CrawlList: {
@@ -5487,7 +5505,7 @@ export interface components {
             content?: string;
             /** @description The page's links as absolute URLs. Present on `done` pages when the crawl set `scrape_options.links`. */
             links?: string[];
-            /** @description Page metadata. `title` and `description` are always read for `done` and `duplicate` pages. A key is omitted when the page has none. `content_truncated` is `true` when `content` was cut at 1 MiB. */
+            /** @description Page metadata. `title` and `description` are always read for `done` and `duplicate` pages. A key is omitted when the page has none. `content_truncated` is `true` when `content` was cut at 1 MiB, and `content_bytes` then holds the size of the full page in bytes. */
             metadata?: {
                 /** @description The page's `<title>`, else its OpenGraph or Twitter title. */
                 title?: string;
@@ -5505,6 +5523,7 @@ export interface components {
                 engine?: string;
                 warnings?: string[];
                 content_truncated?: boolean;
+                content_bytes?: number;
             } & {
                 [key: string]: unknown;
             };
@@ -5567,6 +5586,12 @@ export interface components {
             event_id?: string;
             /** @description Credits this check cost. The same as the scrape that did the fetch. For a site monitor, the credits the whole run spent. */
             credits: number;
+            /** @description Why the check failed, present only when `outcome` is `failed`. The monitor's own `last_error` is cleared by the next successful check. */
+            last_error?: string;
+            /** @description The `/v1/scrape` error code behind a failed page check, when the fetch was refused with one. */
+            error_code?: string;
+            /** @description The request log id of the fetch behind a failed page check, when it has one. See `GET /v1/requests/{id}`. */
+            request_id?: string;
             run?: components["schemas"]["MonitorRunSummary"];
         };
         /** @description Counts of one site run. Also the `last_run` of a site monitor, and `run` in a site check result. */
@@ -6300,6 +6325,8 @@ export interface operations {
                 ai_extract?: string;
                 /** @description true strips nav/footer/aside to the main article; false keeps the whole document. Omitted is on by default for markdown, text and json, and off for html; pass false to keep the whole page. Applies to markdown/text/cleaned output. A request or project value always wins. Accepts true/false/1/0; a bare `?main_content_only` means true. */
                 main_content_only?: boolean;
+                /** @description Remove text hidden with the `hidden` attribute or inline styles, and strip zero-width and tag characters. Off by default. Hiding done by a stylesheet or script is not detected. See the `exclude_hidden` body field. Accepts true/false/1/0; a bare `?exclude_hidden` means true. */
+                exclude_hidden?: boolean;
                 /** @description Return `sections` (the main-content markdown split at its ATX headings) in the JSON envelope. Applies only to an explicit `response_format=json`; ignored for other formats. Accepts true/false/1/0; a bare `?sections` means true. */
                 sections?: boolean;
                 /** @description Comma-separated list (blank items dropped). CSS selectors; keep only matching subtrees before extraction and markdown conversion. Applied before exclude_tags and main_content_only. */
@@ -6370,7 +6397,7 @@ export interface operations {
                     "Concurrency-Remaining"?: number;
                     /** @description Result-cache outcome. */
                     "Cache-State"?: "hit" | "miss" | "bypass";
-                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
+                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), PAGE_MOSTLY_HIDDEN (`exclude_hidden` removed most of the text on the page, so little was returned), PAGE_INCOMPLETE (the page was returned but looks like an error screen, a loading placeholder or untranslated text keys), PAGE_FALLBACK (a later try returned less text or a broken page, so the earlier, fuller page was returned), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
                     "X-Warning"?: string;
                     /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. When less than 10% of the monthly credit allowance is left, a note says so, on scrape, brand, job search, batch submit/append/retry, map, crawl and monitor responses (not sent to partner workspaces). */
                     "X-Note"?: string;
@@ -6444,7 +6471,7 @@ export interface operations {
                     "Concurrency-Remaining"?: number;
                     /** @description Result-cache outcome. */
                     "Cache-State"?: "hit" | "miss" | "bypass";
-                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
+                    /** @description Repeated, one per advisory, formatted `CODE: message`. Codes: PROXY_FLAG_IGNORED, FORMAT_COERCED, CACHE_TTL_CLAMPED, ENGINE_SUBSTITUTED (`served by JavaScript rendering` or `browser rendering`), ENGINE_IGNORED, RENDER_DEGRADED, EMPTY_RENDER (the render found no visible content and nothing was charged), PAGE_MOSTLY_HIDDEN (`exclude_hidden` removed most of the text on the page, so little was returned), PAGE_INCOMPLETE (the page was returned but looks like an error screen, a loading placeholder or untranslated text keys), PAGE_FALLBACK (a later try returned less text or a broken page, so the earlier, fuller page was returned), ESCALATED (one per abandoned tier, naming the tier, its price and why: `ESCALATED: JavaScript rendering (1 credit): blocked by challenge page (Cloudflare …)`). */
                     "X-Warning"?: string;
                     /** @description Repeated, one per note: advice for the caller, not a problem. Message only. Also in the envelope's `notes` array. Currently sent to suggest `js_render` for a plain fetch of a page that loads scripts, and `premium_proxy`, `proxy` or `stealth` when the site refuses with 403, 429 or 503 (not sent for a status listed in `allowed_status_codes`). On a failed scrape, the same text as `diagnostics.hint`. When less than 10% of the monthly credit allowance is left, a note says so, on scrape, brand, job search, batch submit/append/retry, map, crawl and monitor responses (not sent to partner workspaces). */
                     "X-Note"?: string;
